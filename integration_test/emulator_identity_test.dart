@@ -28,8 +28,15 @@ void main() {
       await initialContainer.read(apiProvider)!.auth.signOut();
       await fixture.wait(tester, find.text('Sign in'));
       await fixture.tap(tester, 'Sign up');
+      await fixture.enter(tester, 'Name', 'Mechi Test Driver');
       await fixture.enter(tester, 'Email', email);
+      await fixture.enter(tester, 'Contact number', '0770123456');
       await fixture.enter(tester, 'Password', fixture.fictionalPassword);
+      await fixture.enter(
+        tester,
+        'Confirm password',
+        fixture.fictionalPassword,
+      );
       await fixture.tap(tester, 'Create account');
       await fixture.wait(tester, find.text('I verified my email'));
 

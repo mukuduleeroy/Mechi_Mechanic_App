@@ -16,6 +16,8 @@ class AccountScreen extends ConsumerStatefulWidget {
 }
 
 class _AccountScreenState extends ConsumerState<AccountScreen> {
+  final name = TextEditingController();
+  final confirmPassword = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
   final phone = TextEditingController();
@@ -47,6 +49,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   @override
   void dispose() {
     for (final controller in [
+      name,
+      confirmPassword,
       email,
       password,
       phone,
@@ -72,6 +76,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     return true;
   }
 
+  String? get _contactNumber {
+    var value = phone.text.replaceAll(RegExp(r'[ ()-]'), '');
+    if (RegExp(r'^07[0-9]{8}$').hasMatch(value)) {
+      value = '+263${value.substring(1)}';
+    }
+    return RegExp(r'^\+[1-9][0-9]{1,14}$').hasMatch(value) ? value : null;
+  }
+
   Future<void> _phoneAuth(SessionController controller) async {
     if (_showPreviewNotice()) return;
     final verification = verificationId;
@@ -79,11 +91,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       await controller.signInPhone(verification, otp.text.trim());
       return;
     }
-    var value = phone.text.replaceAll(RegExp(r'[ ()-]'), '');
-    if (RegExp(r'^07[0-9]{8}$').hasMatch(value)) {
-      value = '+263${value.substring(1)}';
-    }
-    if (!RegExp(r'^\+[1-9][0-9]{1,14}$').hasMatch(value)) {
+    final value = _contactNumber;
+    if (value == null) {
       setState(
         () => error = 'Enter a Zimbabwean mobile or international number.',
       );
@@ -125,6 +134,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         return;
       }
       for (final field in [
+        name,
+        confirmPassword,
         email,
         password,
         phone,
@@ -167,6 +178,23 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       ),
     );
     Future<void> emailAuth() async {
+      if (register) {
+        final problem = switch ((
+          name.text.trim().isEmpty,
+          _contactNumber == null,
+          password.text != confirmPassword.text,
+        )) {
+          (true, _, _) => 'Enter your name.',
+          (_, true, _) =>
+            'Enter a Zimbabwean mobile or international contact number.',
+          (_, _, true) => 'Passwords do not match.',
+          _ => null,
+        };
+        if (problem != null) {
+          setState(() => error = problem);
+          return;
+        }
+      }
       if (_showPreviewNotice()) return;
       if (email.text.trim().isEmpty || password.text.isEmpty) {
         setState(() => error = 'Enter an email address and password.');
@@ -177,15 +205,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           email.text.trim(),
           password.text,
           register: register,
+          displayName: register ? name.text.trim() : null,
         );
       } finally {
-        if (mounted) password.clear();
+        if (mounted) {
+          password.clear();
+          confirmPassword.clear();
+        }
       }
     }
 
     void changeForm({bool signUp = false, bool usePhone = false}) {
       FocusScope.of(context).unfocus();
       password.clear();
+      confirmPassword.clear();
       otp.clear();
       setState(() {
         register = signUp;
@@ -249,6 +282,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         onFooterAction: busy ? null : () => changeForm(signUp: !register),
         children: [
           ...feedback,
+          if (register) ...[
+            MechiFormField(
+              controller: name,
+              label: 'Name',
+              leadingIcon: LucideIcons.user,
+              fill: Mechi.paper,
+              keyboardType: TextInputType.name,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: Mechi.gap),
+          ],
           MechiFormField(
             controller: email,
             label: 'Email',
@@ -258,13 +302,27 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             textInputAction: TextInputAction.next,
           ),
           const SizedBox(height: Mechi.gap),
+          if (register) ...[
+            MechiFormField(
+              controller: phone,
+              label: 'Contact number',
+              leadingIcon: MechiIcons.phone,
+              fill: Mechi.paper,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: Mechi.gap),
+          ],
           MechiFormField(
             controller: password,
             label: 'Password',
             leadingIcon: MechiIcons.lock,
             fill: Mechi.paper,
             obscureText: !revealPassword,
-            onSubmitted: (_) => _run(emailAuth),
+            textInputAction: register
+                ? TextInputAction.next
+                : TextInputAction.done,
+            onSubmitted: register ? null : (_) => _run(emailAuth),
             trailing: IconButton(
               tooltip: revealPassword ? 'Hide password' : 'Show password',
               onPressed: () => setState(() => revealPassword = !revealPassword),
@@ -275,6 +333,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ),
           ),
+          if (register) ...[
+            const SizedBox(height: Mechi.gap),
+            MechiFormField(
+              controller: confirmPassword,
+              label: 'Confirm password',
+              leadingIcon: MechiIcons.lock,
+              fill: Mechi.paper,
+              obscureText: !revealPassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _run(emailAuth),
+            ),
+          ],
           if (!register)
             Align(
               alignment: AlignmentDirectional.centerEnd,

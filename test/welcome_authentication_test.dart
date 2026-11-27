@@ -53,7 +53,16 @@ void main() {
 
       await open('Sign up');
       expect(find.text('Create your account'), findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.byType(TextField), findsNWidgets(5));
+      for (final label in [
+        'Name',
+        'Email',
+        'Contact number',
+        'Password',
+        'Confirm password',
+      ]) {
+        expect(find.widgetWithText(TextField, label), findsOneWidget);
+      }
       expect(find.text('Forgot password?'), findsNothing);
       expect(find.text('Use phone'), findsNothing);
 

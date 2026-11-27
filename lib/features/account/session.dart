@@ -194,6 +194,7 @@ class SessionController extends Notifier<Session> {
     String email,
     String password, {
     bool register = false,
+    String? displayName,
   }) async {
     state = const Session(SessionStage.authenticating);
     try {
@@ -202,6 +203,9 @@ class SessionController extends Notifier<Session> {
           email: email,
           password: password,
         );
+        if (displayName != null) {
+          await result.user?.updateDisplayName(displayName);
+        }
         await result.user?.sendEmailVerification();
       } else {
         await auth.signInWithEmailAndPassword(email: email, password: password);
