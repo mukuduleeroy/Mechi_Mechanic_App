@@ -10,6 +10,48 @@ const _glow = RadialGradient(
 
 const _systemBars = SystemUiOverlayStyle.light;
 
+class _WelcomeMark extends StatelessWidget {
+  const _WelcomeMark(this.size);
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: OverflowBox(
+            minWidth: size * 1.6,
+            maxWidth: size * 1.6,
+            minHeight: size * 1.6,
+            maxHeight: size * 1.6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  colors: [
+                    Mechi.white.withValues(alpha: .24),
+                    Mechi.white.withValues(alpha: .10),
+                    Colors.transparent,
+                  ],
+                  stops: const [0, .48, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Image(
+          image: AssetImage(MechiAssets.welcomeMark),
+          fit: BoxFit.contain,
+          semanticLabel: 'Mechi',
+        ),
+      ],
+    ),
+  );
+}
+
 class WelcomeSplash extends StatelessWidget {
   const WelcomeSplash({super.key});
 
@@ -23,11 +65,7 @@ class WelcomeSplash extends StatelessWidget {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Image(
-              image: AssetImage(MechiAssets.whiteLogo),
-              width: 132,
-              semanticLabel: 'Mechi',
-            ),
+            _WelcomeMark(132),
             PositionedDirectional(
               start: 137,
               bottom: 17,
@@ -91,11 +129,7 @@ class WelcomeAuthentication extends StatelessWidget {
                                 start: Mechi.pad + Mechi.gap,
                                 top: top + Mechi.gap,
                               ),
-                              child: const Image(
-                                image: AssetImage(MechiAssets.whiteLogo),
-                                width: 54,
-                                semanticLabel: 'Mechi',
-                              ),
+                              child: const _WelcomeMark(60),
                             ),
                           ),
                         ),

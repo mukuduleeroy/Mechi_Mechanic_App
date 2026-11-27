@@ -19,7 +19,7 @@
                             <imageView contentMode="scaleAspectFit" image="WelcomeLogo" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
                                 <constraints>
                                     <constraint firstAttribute="width" constant="132" id="hww-9F-WnB"/>
-                                    <constraint firstAttribute="height" constant="125" id="vAu-6Q-aWC"/>
+                                    <constraint firstAttribute="height" constant="132" id="vAu-6Q-aWC"/>
                                 </constraints>
                             </imageView>
                         </subviews>
@@ -36,6 +36,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="WelcomeLogo" width="819" height="776"/>
+        <image name="WelcomeLogo" width="1126" height="1397"/>
     </resources>
 </document>

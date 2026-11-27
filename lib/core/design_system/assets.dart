@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 /// Paths for the original Mechi artwork and approved shared image assets.
 abstract final class MechiAssets {
   static const logo = 'assets/branding/mechi-logo-original.png';
-  static const whiteLogo = 'assets/branding/mechi-logo-white.png';
   static const welcomeVehicle =
       'assets/vehicles/toyota-corolla-2018-silver.png';
+  static const welcomeMark = 'assets/branding/mechi-welcome-mark.png';
   static const symbol = 'assets/branding/mechi-app-symbol-transparent.png';
   static const frontCar = 'assets/icons/car-front.svg';
   static const trackingCar = 'assets/vehicles/map-car.png';
