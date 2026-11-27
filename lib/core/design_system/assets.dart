@@ -12,6 +12,7 @@ abstract final class MechiAssets {
 }
 
 abstract final class MechiIcons {
+  static const phone = Icons.phone_outlined;
   static const mail = Icons.mail_outline_rounded;
   static const lock = Icons.lock_outline_rounded;
   static const showPassword = Icons.visibility_outlined;

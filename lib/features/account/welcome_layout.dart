@@ -48,11 +48,17 @@ class WelcomeAuthentication extends StatelessWidget {
   const WelcomeAuthentication({
     super.key,
     required this.children,
-    required this.signUp,
+    required this.onFooterAction,
+    this.title = 'Welcome to Mechi',
+    this.description = 'Sign in for roadside assistance and mechanic services.',
+    this.footerPrompt = 'Don’t have an account?',
+    this.footerAction = 'Sign up',
   });
 
   final List<Widget> children;
-  final VoidCallback? signUp;
+  final VoidCallback? onFooterAction;
+  final String title, description, footerAction;
+  final String? footerPrompt;
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -140,14 +146,9 @@ class WelcomeAuthentication extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Welcome to Mechi',
-                              style: text.headlineMedium,
-                            ),
+                            Text(title, style: text.headlineMedium),
                             const SizedBox(height: Mechi.gap),
-                            const Text(
-                              'Sign in for roadside assistance and mechanic services.',
-                            ),
+                            Text(description),
                             const SizedBox(height: Mechi.pad),
                             ...children,
                           ],
@@ -169,10 +170,10 @@ class WelcomeAuthentication extends StatelessWidget {
                         alignment: WrapAlignment.center,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text('Don’t have an account?'),
+                          if (footerPrompt case final prompt?) Text(prompt),
                           TextButton(
-                            onPressed: signUp,
-                            child: const Text('Sign up'),
+                            onPressed: onFooterAction,
+                            child: Text(footerAction),
                           ),
                         ],
                       ),

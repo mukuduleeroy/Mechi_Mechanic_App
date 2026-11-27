@@ -27,6 +27,48 @@ void main() {
   });
 
   testWidgets(
+    'sign-up and phone sign-in share the welcome layout and show their own fields',
+    (tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(child: MechiApp(welcomePreview: true)),
+      );
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pumpAndSettle();
+
+      Future<void> open(String label) async {
+        final button = find.text(label);
+        if (button.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            button,
+            180,
+            scrollable: find.byType(Scrollable).first,
+          );
+        }
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(WelcomeAuthentication), findsOneWidget);
+      }
+
+      await open('Sign up');
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.text('Forgot password?'), findsNothing);
+      expect(find.text('Use phone'), findsNothing);
+
+      await open('Return to sign in');
+      await open('Use phone');
+      expect(find.text('Sign in with your phone'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Phone number'), findsOneWidget);
+      expect(find.text('Verification code'), findsNothing);
+      await open('Use email');
+      expect(find.text('Welcome to Mechi'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'compact welcome form remains reachable with the keyboard and larger text',
     (tester) async {
       tester.view.physicalSize = const Size(320, 568);
@@ -46,7 +88,7 @@ void main() {
             child: child!,
           ),
           home: WelcomeAuthentication(
-            signUp: () => openedSignup = true,
+            onFooterAction: () => openedSignup = true,
             children: [
               MechiFormField(
                 controller: password,

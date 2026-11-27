@@ -183,18 +183,72 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       }
     }
 
-    if (signingIn && !register && !phoneMode) {
+    void changeForm({bool signUp = false, bool usePhone = false}) {
+      FocusScope.of(context).unfocus();
+      password.clear();
+      otp.clear();
+      setState(() {
+        register = signUp;
+        phoneMode = usePhone;
+        revealPassword = false;
+        verificationId = null;
+        error = null;
+        notice = null;
+      });
+    }
+
+    final feedback = [
+      if (error != null || session.failure != null)
+        InformationNotice(error ?? session.failure!.message),
+      if (notice != null) InformationNotice(notice!),
+    ];
+
+    if (signingIn && phoneMode) {
+      final verifying = verificationId != null;
+      final submit = busy ? null : () => _run(() => _phoneAuth(controller));
       return WelcomeAuthentication(
-        signUp: busy
-            ? null
-            : () => setState(() {
-                revealPassword = false;
-                register = true;
-              }),
+        title: verifying ? 'Verify your phone' : 'Sign in with your phone',
+        description: verifying
+            ? 'Enter the verification code sent to your phone.'
+            : 'Enter your mobile number to receive a verification code.',
+        footerPrompt: null,
+        footerAction: 'Use email',
+        onFooterAction: busy ? null : () => changeForm(),
         children: [
-          if (error != null || session.failure != null)
-            InformationNotice(error ?? session.failure!.message),
-          if (notice != null) InformationNotice(notice!),
+          ...feedback,
+          MechiFormField(
+            key: ValueKey(verifying),
+            controller: verifying ? otp : phone,
+            label: verifying ? 'Verification code' : 'Phone number',
+            leadingIcon: verifying ? MechiIcons.lock : MechiIcons.phone,
+            fill: Mechi.paper,
+            keyboardType: verifying
+                ? TextInputType.number
+                : TextInputType.phone,
+            onSubmitted: submit == null ? null : (_) => submit(),
+          ),
+          const SizedBox(height: Mechi.pad),
+          ActionButton(
+            verifying ? 'Verify phone' : 'Send verification code',
+            submit,
+          ),
+        ],
+      );
+    }
+
+    if (signingIn) {
+      return WelcomeAuthentication(
+        title: register ? 'Create your account' : 'Welcome to Mechi',
+        description: register
+            ? 'Create a Mechi account for roadside assistance and mechanic services.'
+            : 'Sign in for roadside assistance and mechanic services.',
+        footerPrompt: register
+            ? 'Already have an account?'
+            : 'Don’t have an account?',
+        footerAction: register ? 'Return to sign in' : 'Sign up',
+        onFooterAction: busy ? null : () => changeForm(signUp: !register),
+        children: [
+          ...feedback,
           MechiFormField(
             controller: email,
             label: 'Email',
@@ -221,102 +275,57 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: busy
-                  ? null
-                  : () => _run(() async {
-                      if (_showPreviewNotice()) return;
-                      await controller.auth.sendPasswordResetEmail(
-                        email: email.text.trim(),
-                      );
-                      if (mounted) {
-                        setState(
-                          () => notice =
-                              'If that account exists, check your email for reset instructions.',
+          if (!register)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: busy
+                    ? null
+                    : () => _run(() async {
+                        if (_showPreviewNotice()) return;
+                        await controller.auth.sendPasswordResetEmail(
+                          email: email.text.trim(),
                         );
-                      }
-                    }),
-              child: const Text('Forgot password?'),
+                        if (mounted) {
+                          setState(
+                            () => notice =
+                                'If that account exists, check your email for reset instructions.',
+                          );
+                        }
+                      }),
+                child: const Text('Forgot password?'),
+              ),
             ),
-          ),
-          ActionButton('Sign in', busy ? null : () => _run(emailAuth)),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: Mechi.gap),
-            child: Row(
-              children: [
-                Expanded(child: Divider(color: Mechi.line)),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: Mechi.gap),
-                  child: Text('Or sign in with'),
-                ),
-                Expanded(child: Divider(color: Mechi.line)),
-              ],
-            ),
-          ),
+          if (register) const SizedBox(height: Mechi.pad),
           ActionButton(
-            'Use phone',
-            busy ? null : () => setState(() => phoneMode = true),
-            secondary: true,
+            register ? 'Create account' : 'Sign in',
+            busy ? null : () => _run(emailAuth),
           ),
-          const SizedBox(height: Mechi.gap),
+          if (!register) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: Mechi.gap),
+              child: Row(
+                children: [
+                  Expanded(child: Divider(color: Mechi.line)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: Mechi.gap),
+                    child: Text('Or sign in with'),
+                  ),
+                  Expanded(child: Divider(color: Mechi.line)),
+                ],
+              ),
+            ),
+            ActionButton(
+              'Use phone',
+              busy ? null : () => changeForm(usePhone: true),
+              secondary: true,
+            ),
+            const SizedBox(height: Mechi.gap),
+          ],
         ],
       );
     }
-    if (signingIn) {
-      if (phoneMode) {
-        actions.add(
-          MechiFormField(
-            controller: phone,
-            label: 'Phone number',
-            keyboardType: TextInputType.phone,
-          ),
-        );
-        if (verificationId != null) {
-          actions.add(
-            MechiFormField(
-              controller: otp,
-              label: 'Verification code',
-              keyboardType: TextInputType.number,
-            ),
-          );
-        }
-        button(
-          verificationId == null ? 'Send verification code' : 'Verify phone',
-          () => _phoneAuth(controller),
-        );
-        button(
-          'Use email',
-          () async => setState(() {
-            phoneMode = false;
-            verificationId = null;
-          }),
-          secondary: true,
-        );
-      } else {
-        actions.add(
-          MechiFormField(
-            controller: email,
-            label: 'Email',
-            keyboardType: TextInputType.emailAddress,
-          ),
-        );
-        actions.add(
-          MechiFormField(
-            controller: password,
-            label: 'Password',
-            obscureText: true,
-          ),
-        );
-        button('Create account', emailAuth);
-        button(
-          'Return to sign in',
-          () async => setState(() => register = false),
-          secondary: true,
-        );
-      }
-    } else if (stage == SessionStage.verification) {
+    if (stage == SessionStage.verification) {
       actions.add(
         const InformationNotice(
           'Open the verification link in your email, then continue.',
@@ -331,7 +340,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           );
         }
       }, secondary: true);
-      button('Sign out', controller.signOut, secondary: true);
+      return WelcomeAuthentication(
+        title: 'Verify your email',
+        description:
+            'Confirm your email address to finish creating your account.',
+        footerPrompt: null,
+        footerAction: 'Sign out',
+        onFooterAction: busy ? null : () => _run(controller.signOut),
+        children: [...feedback, ...actions],
+      );
     } else if (choosing) {
       for (final role in [AccountRole.driver, AccountRole.mechanic]) {
         final label = role == AccountRole.driver ? 'Driver' : 'Mechanic';
