@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/design_system/design_system.dart';
 import 'backend.dart';
 import 'session.dart';
+import 'welcome_layout.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({super.key, this.preview = false});
+
+  final bool preview;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -22,6 +25,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
   final workshop = TextEditingController();
   bool busy = false, phoneMode = false, register = false;
   String? error, notice, verificationId;
+  bool revealPassword = false;
   AccountRole? enrolment;
 
   Future<void> _run(Future<void> Function() action) async {
@@ -56,7 +60,20 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     super.dispose();
   }
 
+  bool _showPreviewNotice() {
+    if (!widget.preview) return false;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Preview only. Account services are unavailable.'),
+        ),
+      );
+    return true;
+  }
+
   Future<void> _phoneAuth(SessionController controller) async {
+    if (_showPreviewNotice()) return;
     final verification = verificationId;
     if (verification != null) {
       await controller.signInPhone(verification, otp.text.trim());
@@ -120,6 +137,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       }
       setState(() {
         register = false;
+        revealPassword = false;
         phoneMode = false;
         verificationId = null;
         enrolment = null;
@@ -148,6 +166,104 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         secondary: secondary,
       ),
     );
+    Future<void> emailAuth() async {
+      if (_showPreviewNotice()) return;
+      if (email.text.trim().isEmpty || password.text.isEmpty) {
+        setState(() => error = 'Enter an email address and password.');
+        return;
+      }
+      try {
+        await controller.signIn(
+          email.text.trim(),
+          password.text,
+          register: register,
+        );
+      } finally {
+        if (mounted) password.clear();
+      }
+    }
+
+    if (signingIn && !register && !phoneMode) {
+      return WelcomeAuthentication(
+        signUp: busy
+            ? null
+            : () => setState(() {
+                revealPassword = false;
+                register = true;
+              }),
+        children: [
+          if (error != null || session.failure != null)
+            InformationNotice(error ?? session.failure!.message),
+          if (notice != null) InformationNotice(notice!),
+          MechiFormField(
+            controller: email,
+            label: 'Email',
+            leadingIcon: MechiIcons.mail,
+            fill: Mechi.paper,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+          ),
+          const SizedBox(height: Mechi.gap),
+          MechiFormField(
+            controller: password,
+            label: 'Password',
+            leadingIcon: MechiIcons.lock,
+            fill: Mechi.paper,
+            obscureText: !revealPassword,
+            onSubmitted: (_) => _run(emailAuth),
+            trailing: IconButton(
+              tooltip: revealPassword ? 'Hide password' : 'Show password',
+              onPressed: () => setState(() => revealPassword = !revealPassword),
+              icon: Icon(
+                revealPassword
+                    ? MechiIcons.hidePassword
+                    : MechiIcons.showPassword,
+              ),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: busy
+                  ? null
+                  : () => _run(() async {
+                      if (_showPreviewNotice()) return;
+                      await controller.auth.sendPasswordResetEmail(
+                        email: email.text.trim(),
+                      );
+                      if (mounted) {
+                        setState(
+                          () => notice =
+                              'If that account exists, check your email for reset instructions.',
+                        );
+                      }
+                    }),
+              child: const Text('Forgot password?'),
+            ),
+          ),
+          ActionButton('Sign in', busy ? null : () => _run(emailAuth)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: Mechi.gap),
+            child: Row(
+              children: [
+                Expanded(child: Divider(color: Mechi.line)),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: Mechi.gap),
+                  child: Text('Or sign in with'),
+                ),
+                Expanded(child: Divider(color: Mechi.line)),
+              ],
+            ),
+          ),
+          ActionButton(
+            'Use phone',
+            busy ? null : () => setState(() => phoneMode = true),
+            secondary: true,
+          ),
+          const SizedBox(height: Mechi.gap),
+        ],
+      );
+    }
     if (signingIn) {
       if (phoneMode) {
         actions.add(
@@ -193,44 +309,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             obscureText: true,
           ),
         );
-        button(register ? 'Create account' : 'Sign in', () async {
-          if (email.text.trim().isEmpty || password.text.isEmpty) {
-            setState(() => error = 'Enter an email address and password.');
-            return;
-          }
-          try {
-            await controller.signIn(
-              email.text.trim(),
-              password.text,
-              register: register,
-            );
-          } finally {
-            if (mounted) password.clear();
-          }
-        });
+        button('Create account', emailAuth);
         button(
-          register ? 'Return to sign in' : 'Create an account',
-          () async => setState(() => register = !register),
+          'Return to sign in',
+          () async => setState(() => register = false),
           secondary: true,
         );
-        button(
-          'Use phone',
-          () async => setState(() => phoneMode = true),
-          secondary: true,
-        );
-        if (!register) {
-          button('Reset password', () async {
-            await controller.auth.sendPasswordResetEmail(
-              email: email.text.trim(),
-            );
-            if (mounted) {
-              setState(
-                () => notice =
-                    'If that account exists, check your email for reset instructions.',
-              );
-            }
-          }, secondary: true);
-        }
       }
     } else if (stage == SessionStage.verification) {
       actions.add(

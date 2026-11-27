@@ -17,6 +17,9 @@ class MechiFormField extends StatelessWidget {
     this.validator,
     this.onSubmitted,
     this.obscureText = false,
+    this.leadingIcon,
+    this.trailing,
+    this.fill,
   }) : _multiline = false;
 
   const MechiFormField.description({
@@ -32,7 +35,10 @@ class MechiFormField extends StatelessWidget {
        keyboardType = null,
        textInputAction = null,
        validator = null,
-       onSubmitted = null;
+       onSubmitted = null,
+       leadingIcon = null,
+       trailing = null,
+       fill = null;
 
   final TextEditingController controller;
   final String label;
@@ -46,6 +52,9 @@ class MechiFormField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool _multiline;
   final bool obscureText;
+  final IconData? leadingIcon;
+  final Widget? trailing;
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) => TextFormField(
@@ -58,7 +67,9 @@ class MechiFormField extends StatelessWidget {
       hintText: hint,
       helperText: helper,
       helperMaxLines: helperMaxLines,
-      fillColor: _multiline ? Mechi.canvas : null,
+      prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),
+      suffixIcon: trailing,
+      fillColor: _multiline ? Mechi.canvas : fill,
       alignLabelWithHint: _multiline,
     ),
     minLines: _multiline ? 2 : null,

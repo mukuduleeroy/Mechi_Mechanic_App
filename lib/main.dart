@@ -7,6 +7,11 @@ import 'features/account/backend.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const welcomePreview = bool.fromEnvironment('MECHI_WELCOME_PREVIEW');
+  if (welcomePreview) {
+    runApp(const ProviderScope(child: MechiApp(welcomePreview: true)));
+    return;
+  }
   late final MechiApi? api;
   try {
     api = await BackendConfiguration.current.initialize();

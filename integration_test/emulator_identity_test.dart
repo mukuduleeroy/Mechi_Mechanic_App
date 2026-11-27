@@ -27,7 +27,7 @@ void main() {
       );
       await initialContainer.read(apiProvider)!.auth.signOut();
       await fixture.wait(tester, find.text('Sign in'));
-      await fixture.tap(tester, 'Create an account');
+      await fixture.tap(tester, 'Sign up');
       await fixture.enter(tester, 'Email', email);
       await fixture.enter(tester, 'Password', fixture.fictionalPassword);
       await fixture.tap(tester, 'Create account');
@@ -71,7 +71,13 @@ void main() {
       await fixture.wait(tester, find.text('Sign in'));
 
       await fixture.enter(tester, 'Email', email);
-      await fixture.tap(tester, 'Reset password');
+      await fixture.enter(tester, 'Password', fixture.fictionalPassword);
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hide password'));
+      await tester.pumpAndSettle();
+      await fixture.tap(tester, 'Forgot password?');
       await fixture.wait(
         tester,
         find.textContaining('check your email for reset'),

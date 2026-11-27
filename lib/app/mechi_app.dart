@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../features/marketplace/assignment_screens.dart';
 import '../features/marketplace/driver_marketplace_screens.dart';
 import '../features/mechanic/mechanic_screen.dart' as mechanic_workspace;
@@ -13,20 +15,43 @@ import '../features/assistance/domain.dart';
 import '../features/account/backend.dart';
 import '../features/account/session.dart';
 import '../features/account/account_screen.dart';
+import '../features/account/welcome_layout.dart';
 import '../features/account/connected_profile.dart';
 
 import 'design_system_gallery.dart';
 
 class MechiApp extends ConsumerStatefulWidget {
-  const MechiApp({super.key});
+  const MechiApp({super.key, this.welcomePreview = false});
+
+  final bool welcomePreview;
   @override
   ConsumerState<MechiApp> createState() => _MechiAppState();
 }
 
 class _MechiAppState extends ConsumerState<MechiApp> {
   bool get connected => ref.read(apiProvider) != null;
+  Timer? welcomeTimer;
+  bool showWelcome = false;
+
+  @override
+  void initState() {
+    super.initState();
+    showWelcome = connected || widget.welcomePreview;
+    if (showWelcome) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        welcomeTimer = Timer(const Duration(milliseconds: 1200), () {
+          if (mounted) setState(() => showWelcome = false);
+        });
+      });
+    }
+  }
+
   late final GoRouter router = GoRouter(
     redirect: (_, route) {
+      if (widget.welcomePreview) {
+        return route.uri.path == '/account' ? null : '/account';
+      }
       if (!connected) return null;
       final stage = ref.read(sessionProvider).stage;
       final path = route.uri.path;
@@ -54,7 +79,11 @@ class _MechiAppState extends ConsumerState<MechiApp> {
       return null;
     },
     routes: [
-      if (connected) _route('/account', (_, _) => const AccountScreen()),
+      if (connected || widget.welcomePreview)
+        _route(
+          '/account',
+          (_, _) => AccountScreen(preview: widget.welcomePreview),
+        ),
       if (connected)
         _route(
           '/mechanic-workspace',
@@ -163,6 +192,7 @@ class _MechiAppState extends ConsumerState<MechiApp> {
 
   @override
   void dispose() {
+    welcomeTimer?.cancel();
     router.dispose();
     super.dispose();
   }
@@ -174,6 +204,23 @@ class _MechiAppState extends ConsumerState<MechiApp> {
       title: 'Mechi',
       theme: Mechi.theme,
       routerConfig: router,
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ExcludeSemantics(
+            excluding: showWelcome,
+            child: IgnorePointer(ignoring: showWelcome, child: child),
+          ),
+          IgnorePointer(
+            child: AnimatedSwitcher(
+              duration: Mechi.animate(context),
+              child: showWelcome
+                  ? const WelcomeSplash()
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
       debugShowCheckedModeBanner: false,
     );
   }

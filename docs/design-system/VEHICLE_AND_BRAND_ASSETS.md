@@ -31,6 +31,6 @@ The dashboard and Vehicles cards show the saved paint name and a bordered paint 
 
 Manufacturer references informed the import names and model groupings. [Mazda lineup](https://www.mazda.com/content/dam/mazda/corporate/mazda-com/en/pdf/investors/library/integrated-report/backnumber/mazdaar17_e.pdf) · [Honda Fit and Vezel history](https://global.honda/en/about/history-digest/75years-history/chapter3/section2_7/) · [Nissan model history](https://www.nissan-global.com/EN/COMPANY/PROFILE/HERITAGE/2010/) · [Toyota Aqua launch](https://global.toyota/en/newsroom/toyota/35584064.html)
 
-The [official Mechi lockup and transparent symbol](../../assets/branding/) are crops of the original orange-and-navy artwork embedded on the cover of the supplied investor pitch. The same symbol is used for the launcher icons and Android 12+ launch splash. The full lockup is used for the iOS launch screen and receipts.
+The [official Mechi lockup and transparent symbol](../../assets/branding/) are crops of the original orange-and-navy artwork embedded on the cover of the supplied investor pitch. The same symbol is used for the launcher icons and Android 12+ launch splash. Receipts use the original full-colour lockup. The welcome screens use a white treatment derived directly from that artwork and the existing silver Corolla render.
 
 The existing offline tracking simulation moves the mechanic along its original route with heading derived from direction of travel. The map also accepts projected position and heading updates through `trackingFix` for a future GPS source.
