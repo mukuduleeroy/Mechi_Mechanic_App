@@ -1,29 +1,65 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mechi/app/mechi_app.dart';
+import 'package:mechi/features/garage/garage_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mechi/core/design_system/design_system.dart';
 import 'package:mechi/features/account/welcome_layout.dart';
 
 void main() {
-  testWidgets('device preview presents welcome screens without Firebase', (
+  testWidgets('demo sign-up opens both role dashboards without Firebase', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      const ProviderScope(child: MechiApp(welcomePreview: true)),
+      ProviderScope(
+        overrides: [preferencesProvider.overrideWithValue(preferences)],
+        child: const MechiApp(welcomePreview: true),
+      ),
     );
     expect(find.byType(WelcomeSplash), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1300));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome to Mechi'), findsOneWidget);
-    await tester.ensureVisible(find.text('Sign in'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign in'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Preview only. Account services are unavailable.'),
-      findsOneWidget,
-    );
+
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      if (target.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          target,
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Sign up');
+    for (final (label, value) in [
+      ('Name', 'Demo Driver'),
+      ('Email', 'demo@example.invalid'),
+      ('Contact number', '0770123456'),
+      ('Password', 'fictional-password'),
+      ('Confirm password', 'fictional-password'),
+    ]) {
+      final field = find.widgetWithText(TextField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+      await tester.pumpAndSettle();
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tap('Create account');
+    await tap('Mechanic');
+    expect(find.text('Mechanic dashboard'), findsOneWidget);
+    await tap('Go available');
+    expect(find.text('Available'), findsOneWidget);
+    await tap('Choose role');
+    await tap('Driver');
+    expect(find.text('Hello, Demo Driver'), findsOneWidget);
   });
 
   testWidgets(

@@ -9,7 +9,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const welcomePreview = bool.fromEnvironment('MECHI_WELCOME_PREVIEW');
   if (welcomePreview) {
-    runApp(const ProviderScope(child: MechiApp(welcomePreview: true)));
+    final preferences = await SharedPreferences.getInstance();
+    runApp(
+      ProviderScope(
+        overrides: [preferencesProvider.overrideWithValue(preferences)],
+        child: const MechiApp(welcomePreview: true),
+      ),
+    );
     return;
   }
   late final MechiApi? api;

@@ -22,7 +22,9 @@ import 'vehicle_image.dart';
 import 'vehicle_colour.dart';
 
 class HomeScreen extends ConsumerWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.demoName});
+
+  final String? demoName;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final garage = ref.watch(garageProvider);
@@ -81,7 +83,7 @@ class HomeScreen extends ConsumerWidget {
                           children: [
                             VehicleHero(
                               vehicle: vehicle,
-                              customer: garage.customer,
+                              customer: demoName ?? garage.customer,
                               height: dimensions.heroHeight,
                               hasActiveJob: active != null,
                               onNotifications: showStatus,
@@ -820,7 +822,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class ProfileScreen extends ConsumerStatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.onDemoRole, this.onDemoSignOut});
+
+  final VoidCallback? onDemoRole, onDemoSignOut;
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -938,6 +942,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ],
           ),
         ),
+        if (widget.onDemoRole != null)
+          ActionButton('Choose role', widget.onDemoRole, secondary: true),
+        if (widget.onDemoSignOut != null)
+          ActionButton('Sign out', widget.onDemoSignOut, secondary: true),
         if (kDebugMode)
           Panel(
             child: Column(

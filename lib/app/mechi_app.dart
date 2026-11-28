@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../features/marketplace/assignment_screens.dart';
+import '../features/mechanic/demo_workspace.dart';
 import '../features/marketplace/driver_marketplace_screens.dart';
 import '../features/mechanic/mechanic_screen.dart' as mechanic_workspace;
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,30 @@ class MechiApp extends ConsumerStatefulWidget {
 
 class _MechiAppState extends ConsumerState<MechiApp> {
   bool get connected => ref.read(apiProvider) != null;
+  String? demoName;
+  AccountRole? demoRole;
+
+  void openDemo(String name) {
+    demoName = name;
+    chooseDemoRole();
+  }
+
+  void chooseDemoRole() {
+    demoRole = null;
+    router.go('/demo-role');
+  }
+
+  void selectDemoRole(AccountRole role) {
+    demoRole = role;
+    router.go(role == AccountRole.driver ? '/' : '/demo-mechanic');
+  }
+
+  void signOutDemo() {
+    demoRole = null;
+    demoName = null;
+    router.go('/account');
+  }
+
   Timer? welcomeTimer;
   bool showWelcome = false;
 
@@ -50,7 +75,15 @@ class _MechiAppState extends ConsumerState<MechiApp> {
   late final GoRouter router = GoRouter(
     redirect: (_, route) {
       if (widget.welcomePreview) {
-        return route.uri.path == '/account' ? null : '/account';
+        final path = route.uri.path;
+        if (demoName == null) return path == '/account' ? null : '/account';
+        if (demoRole == null) return path == '/demo-role' ? null : '/demo-role';
+        if (demoRole == AccountRole.mechanic) {
+          return path == '/demo-mechanic' ? null : '/demo-mechanic';
+        }
+        return const {'/account', '/demo-role', '/demo-mechanic'}.contains(path)
+            ? '/'
+            : null;
       }
       if (!connected) return null;
       final stage = ref.read(sessionProvider).stage;
@@ -82,8 +115,39 @@ class _MechiAppState extends ConsumerState<MechiApp> {
       if (connected || widget.welcomePreview)
         _route(
           '/account',
-          (_, _) => AccountScreen(preview: widget.welcomePreview),
+          (_, _) => AccountScreen(
+            preview: widget.welcomePreview,
+            onDemoAccount: widget.welcomePreview ? openDemo : null,
+          ),
         ),
+      if (widget.welcomePreview) ...[
+        _route(
+          '/demo-role',
+          (_, _) => WelcomeAuthentication(
+            title: 'Choose a demo role',
+            description: 'Choose the dashboard you want to explore.',
+            footerPrompt: null,
+            footerAction: 'Sign out',
+            onFooterAction: signOutDemo,
+            children: [
+              ActionButton('Driver', () => selectDemoRole(AccountRole.driver)),
+              const SizedBox(height: Mechi.gap),
+              ActionButton(
+                'Mechanic',
+                () => selectDemoRole(AccountRole.mechanic),
+              ),
+            ],
+          ),
+        ),
+        _route(
+          '/demo-mechanic',
+          (_, _) => DemoMechanicWorkspace(
+            name: demoName ?? 'Demo user',
+            chooseRole: chooseDemoRole,
+            signOut: signOutDemo,
+          ),
+        ),
+      ],
       if (connected)
         _route(
           '/mechanic-workspace',
@@ -94,7 +158,7 @@ class _MechiAppState extends ConsumerState<MechiApp> {
           '/onboarding',
           (_, _) => const ConnectedProfile(onboarding: true),
         ),
-      _route('/', (_, _) => const HomeScreen()),
+      _route('/', (_, _) => HomeScreen(demoName: demoName)),
       _route('/garage', (_, _) => const GarageScreen()),
       _route(
         '/history',
@@ -106,7 +170,12 @@ class _MechiAppState extends ConsumerState<MechiApp> {
       ),
       _route(
         '/profile',
-        (_, _) => connected ? const ConnectedProfile() : const ProfileScreen(),
+        (_, _) => connected
+            ? const ConnectedProfile()
+            : ProfileScreen(
+                onDemoRole: widget.welcomePreview ? chooseDemoRole : null,
+                onDemoSignOut: widget.welcomePreview ? signOutDemo : null,
+              ),
       ),
       _route('/request', (_, s) {
         final initial = s.uri.queryParameters['service'] == 'home'

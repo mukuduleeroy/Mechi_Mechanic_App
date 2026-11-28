@@ -7,9 +7,10 @@ import 'session.dart';
 import 'welcome_layout.dart';
 
 class AccountScreen extends ConsumerStatefulWidget {
-  const AccountScreen({super.key, this.preview = false});
+  const AccountScreen({super.key, this.preview = false, this.onDemoAccount});
 
   final bool preview;
+  final ValueChanged<String>? onDemoAccount;
 
   @override
   ConsumerState<AccountScreen> createState() => _AccountScreenState();
@@ -195,11 +196,15 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           return;
         }
       }
-      if (_showPreviewNotice()) return;
       if (email.text.trim().isEmpty || password.text.isEmpty) {
         setState(() => error = 'Enter an email address and password.');
         return;
       }
+      if (widget.onDemoAccount case final open?) {
+        open(name.text.trim().isEmpty ? 'Demo user' : name.text.trim());
+        return;
+      }
+      if (_showPreviewNotice()) return;
       try {
         await controller.signIn(
           email.text.trim(),
@@ -282,6 +287,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
         onFooterAction: busy ? null : () => changeForm(signUp: !register),
         children: [
           ...feedback,
+          if (widget.onDemoAccount != null)
+            const InformationNotice(
+              'Demo mode. Use fictional details to explore the app.',
+            ),
+
           if (register) ...[
             MechiFormField(
               controller: name,

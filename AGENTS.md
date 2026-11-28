@@ -1,5 +1,9 @@
 # Mechi repository instructions
 
+## Current development baseline
+
+Read the [development handoff](docs/DEVELOPMENT_HANDOFF.md) before changing startup, authentication, branding, build modes or Phase 07 integration. Check both repositories before changes that cross the Flutter and backend boundary.
+
 ## Design system first
 
 Before implementing or changing UI, read the [Mechi Design System README and component catalogue](docs/design-system/README.md). Search the [shared Flutter library](lib/core/design_system/design_system.dart) and the domain components listed in the catalogue before writing a widget.
