@@ -1,0 +1,37 @@
+{
+  "name": "mechi-web",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "playwright test",
+    "dev": "next dev --hostname localhost",
+    "build": "next build",
+    "start": "next start --hostname localhost",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "screenshots": "node tests/capture.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "firebase": "^12.19.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.4.6",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

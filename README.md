@@ -52,3 +52,7 @@ Run a local debug build with MECHI_ENV=development and MECHI_FIXTURES=true. Choo
 See the [demo guide](docs/PROTOTYPE_DEMO_GUIDE.md), [architecture](docs/architecture/ARCHITECTURE.md), [design system and component catalogue](docs/design-system/README.md), [reference mapping](docs/design-system/REFERENCE_MAPPING.md), and [implementation report](docs/IMPLEMENTATION_REPORT.md).
 
 The map is schematic. Job tracking runs on explicit demo controls. Payments, identity verification, dispatch, and communications require production integrations. Demo records and preferences live on the device and are suitable only for fictional data.
+
+## Mechi Web
+
+The independent Next.js website and workspaces live in [web-app/](web-app/README.md). Start the local preview on port 3100 with `npm --prefix web-app run dev -- --port 3100`.
