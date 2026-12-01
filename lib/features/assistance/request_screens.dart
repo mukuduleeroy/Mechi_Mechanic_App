@@ -127,7 +127,10 @@ class _RequestScreenState extends ConsumerState<RequestScreen> {
           const SectionTitle('Service details'),
           if (categoryResult?.isLoading == true &&
               categoryResult?.value == null)
-            const InformationNotice('Loading service categories…'),
+            const ContentSkeleton(
+              label: 'Loading service categories…',
+              layout: SkeletonLayout.form,
+            ),
           if (categoryResult?.hasError == true) ...[
             InformationNotice(
               categoryResult?.value == null

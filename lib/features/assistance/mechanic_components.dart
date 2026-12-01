@@ -3,24 +3,44 @@ import '../../core/design_system/design_system.dart';
 import 'domain.dart';
 
 class MechanicIdentity extends StatelessWidget {
-  const MechanicIdentity(this.mechanic, {super.key});
-  final Mechanic mechanic;
+  const MechanicIdentity(this.mechanic, {super.key})
+    : name = null,
+      specialty = null;
+  const MechanicIdentity.summary({
+    super.key,
+    required this.name,
+    required this.specialty,
+  }) : mechanic = null;
+  final Mechanic? mechanic;
+  final String? name, specialty;
   @override
   Widget build(BuildContext context) => Row(
     children: [
       CircleAvatar(
         backgroundColor: Mechi.pale,
         foregroundColor: Mechi.navy,
-        child: Text(mechanic.initials),
+        child: Text(
+          mechanic?.initials ??
+              name!
+                  .trim()
+                  .split(RegExp(r'\s+'))
+                  .where((word) => word.isNotEmpty)
+                  .take(2)
+                  .map((word) => word.characters.first)
+                  .join(),
+        ),
       ),
       const SizedBox(width: 10),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(mechanic.name, style: Theme.of(context).textTheme.titleMedium),
             Text(
-              mechanic.specialty,
+              mechanic?.name ?? name!,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              mechanic?.specialty ?? specialty!,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -36,9 +56,18 @@ class MechanicPricingBar extends StatelessWidget {
     super.key,
     required this.callout,
     required this.onPressed,
-  });
+  }) : total = null,
+       calloutOnly = false;
+  const MechanicPricingBar.quotation({
+    super.key,
+    required this.total,
+    required this.onPressed,
+    this.calloutOnly = false,
+  }) : callout = null;
 
-  final int callout;
+  final int? callout;
+  final String? total;
+  final bool calloutOnly;
   final VoidCallback? onPressed;
 
   @override
@@ -52,8 +81,19 @@ class MechanicPricingBar extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(usd(callout), style: type.titleLarge),
-                Text('Call-out estimate', style: type.bodySmall),
+                Text(
+                  total ?? (callout == null ? 'Awaiting quote' : usd(callout!)),
+                  style: type.titleLarge,
+                ),
+                if (callout != null || total != null)
+                  Text(
+                    calloutOnly
+                        ? 'Call-out fee'
+                        : (callout == null
+                              ? 'Quotation total'
+                              : 'Call-out estimate'),
+                    style: type.bodySmall,
+                  ),
               ],
             ),
           ),
@@ -61,7 +101,11 @@ class MechanicPricingBar extends StatelessWidget {
             style: FilledButton.styleFrom(shape: const StadiumBorder()),
             onPressed: onPressed,
             icon: const Icon(LucideIcons.navigation, size: 15),
-            label: const Text('Get quote'),
+            label: Text(
+              callout != null
+                  ? 'Get quote'
+                  : (calloutOnly ? 'View call-out fee' : 'View quotation'),
+            ),
           ),
         ],
       ),

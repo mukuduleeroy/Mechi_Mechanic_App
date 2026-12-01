@@ -15,6 +15,7 @@ class DemoMap extends StatelessWidget {
     this.preview = false,
     this.details = false,
     this.jobOverlay,
+    this.discoveryMarkers,
     this.location = 'Harare',
   });
   final List<Mechanic> mechanics;
@@ -30,6 +31,10 @@ class DemoMap extends StatelessWidget {
   final bool details;
   final String location;
   final ({Offset destination, List<Offset> route})? jobOverlay;
+  final List<
+    ({Offset position, String name, bool selected, VoidCallback? onTap})
+  >?
+  discoveryMarkers;
   static const origin = Offset(.30, .56);
   static const points = [
     Offset(.73, .29),
@@ -70,7 +75,9 @@ class DemoMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: jobOverlay == null
+    label: discoveryMarkers != null
+        ? 'Mechanic coverage map with approximate positions'
+        : jobOverlay == null
         ? 'Demonstration map of $location'
         : 'Local tracking map',
     child: ClipRect(
@@ -80,7 +87,9 @@ class DemoMap extends StatelessWidget {
           builder: (context, box) {
             final size = box.biggest;
             final routeAvailable =
-                jobOverlay == null && (!preview || mechanics.isNotEmpty);
+                discoveryMarkers == null &&
+                jobOverlay == null &&
+                (!preview || mechanics.isNotEmpty);
             final standardRoute = route(selected);
             final detailTarget = Offset(
               standardRoute.last.dx,
@@ -136,6 +145,23 @@ class DemoMap extends StatelessWidget {
                       routePoints.first,
                       const _CarMarker(label: 'Your vehicle', heading: 90),
                     ),
+                  if (discoveryMarkers case final markers?) ...[
+                    marker(
+                      const Offset(.5, .56),
+                      const _CarMarker(label: 'Your vehicle', heading: 0),
+                    ),
+                    for (final item in markers)
+                      marker(
+                        item.position,
+                        item.onTap == null
+                            ? _MapPin(selected: item.selected)
+                            : IconButton(
+                                tooltip: item.name,
+                                onPressed: item.onTap,
+                                icon: _MapPin(selected: item.selected),
+                              ),
+                      ),
+                  ],
                   if (trackingFix case final fix?)
                     TweenAnimationBuilder<Offset>(
                       tween: Tween(end: fix.position),

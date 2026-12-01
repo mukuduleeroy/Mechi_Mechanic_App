@@ -33,7 +33,10 @@ class ConnectedProfile extends ConsumerWidget {
         if (result.hasError)
           ActionButton('Retry', () => ref.invalidate(provider)),
         if (data == null && result.isLoading)
-          const InformationNotice('Loading your profile…'),
+          const ContentSkeleton(
+            label: 'Loading your profile…',
+            layout: SkeletonLayout.form,
+          ),
         if (data != null) ...[
           ProfileHeader(
             name: data.profile.name,
@@ -100,17 +103,20 @@ class ConnectedProfile extends ConsumerWidget {
           ],
         ],
         Panel.grouped(
+          child: SettingsRow(
+            title: 'Choose role',
+            icon: LucideIcons.user,
+            subtitle: account.roles
+                .where((role) => role != AccountRole.admin)
+                .map((role) => role.name)
+                .join(' · '),
+            onTap: controller.chooseRole,
+          ),
+        ),
+        Panel(
           child: Column(
+            spacing: Mechi.pageItemGap,
             children: [
-              SettingsRow(
-                title: 'Choose role',
-                icon: LucideIcons.user,
-                subtitle: account.roles
-                    .where((role) => role != AccountRole.admin)
-                    .map((role) => role.name)
-                    .join(' · '),
-                onTap: controller.chooseRole,
-              ),
               if (!onboarding)
                 ActionButton(
                   'Sync verified identity',

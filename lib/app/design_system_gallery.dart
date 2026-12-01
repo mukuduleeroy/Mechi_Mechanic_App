@@ -111,6 +111,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
         ],
       ),
     ),
+    for (final layout in SkeletonLayout.values)
+      ContentSkeleton(label: 'Loading ${layout.name}', layout: layout),
+    NotificationBell(onPressed: () {}, unread: 0),
+    NotificationBell(onPressed: () {}, unread: 5),
+    NotificationBell(onPressed: () {}, unread: 120, filled: true),
     ActionButton('Compact secondary', () {}, secondary: true, compact: true),
     const SectionTitle('Forms and feedback'),
     const ProfileHeader(
@@ -274,8 +279,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
               vehicle: vehicle,
               customer: 'Sample driver',
               height: dimensions.heroHeight,
-              hasActiveJob: true,
-              onNotifications: () {},
+
+              notifications: NotificationBell(
+                onPressed: () {},
+                filled: true,
+                unread: 1,
+              ),
             ),
             DashboardNavigation(
               availableWidth: bounds.maxWidth,

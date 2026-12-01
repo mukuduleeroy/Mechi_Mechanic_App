@@ -8,6 +8,7 @@ import '../account/driver_data.dart';
 import '../account/session.dart';
 import '../assistance/domain.dart';
 import '../mechanic/mechanic_data.dart';
+import 'live_mechanic_discovery.dart';
 import 'marketplace_data.dart';
 
 class ConnectedRequestScreen extends ConsumerStatefulWidget {
@@ -139,6 +140,9 @@ class _ConnectedRequestScreenState
     final repository = ref.watch(marketplaceProvider);
     final driver = ref.watch(driverDataProvider(owner));
     final categories = ref.watch(categoriesProvider);
+    final loadingOptions =
+        (driver.isLoading && driver.value == null) ||
+        (categories.isLoading && categories.value == null);
     final vehicles = driver.value?.vehicles ?? const <Vehicle>[];
     final options = (categories.value ?? const <ServiceCategory>[])
         .where(
@@ -157,7 +161,7 @@ class _ConnectedRequestScreenState
         onBack: busy ? null : context.pop,
         footer: ActionButton(
           busy ? 'Please wait…' : 'Find mechanics',
-          busy || vehicle == null || location == null
+          busy || loadingOptions || vehicle == null || location == null
               ? null
               : () {
                   if (!form.currentState!.validate()) return;
@@ -172,6 +176,7 @@ class _ConnectedRequestScreenState
                   }
                   final payload = <String, dynamic>{
                     'vehicleId': vehicle.id,
+                    if (service == Service.roadside) 'calloutOnly': true,
                     'categoryId': category,
                     'serviceType': service == Service.home
                         ? 'HOME'
@@ -260,52 +265,57 @@ class _ConnectedRequestScreenState
             ),
 
           if (error != null) InformationNotice(error!),
-          if (driver.isLoading || categories.isLoading)
-            const InformationNotice('Loading assistance options…'),
+          if (loadingOptions)
+            const ContentSkeleton(
+              label: 'Loading assistance options…',
+              layout: SkeletonLayout.form,
+            ),
           if (driver.hasError || categories.hasError)
             ActionButton('Retry', () {
               ref.invalidate(driverDataProvider(owner));
               ref.invalidate(categoriesProvider);
             }),
-          const SectionTitle('Service details'),
-          Panel.grouped(
-            child: Column(
-              children: [
-                SelectionField<ServiceCategory>(
-                  key: ValueKey(service),
-                  icon: LucideIcons.wrench,
-                  title: 'Problem category',
-                  options: options,
-                  value: options
-                      .where((item) => item.id == category)
-                      .firstOrNull,
-                  labelFor: (item) => item.name,
-                  onChanged: (item) => category = item.id,
-                  validator: (item) =>
-                      item == null ? 'Select a problem category' : null,
-                ),
-                MechiFormField(
-                  controller: issue,
-                  label: 'Describe the issue',
-                  maxLength: 240,
-                  validator: (text) => text?.trim().isNotEmpty == true
-                      ? null
-                      : 'Describe the issue',
-                ),
-              ],
+          if (!loadingOptions) ...[
+            const SectionTitle('Service details'),
+            Panel.grouped(
+              child: Column(
+                children: [
+                  SelectionField<ServiceCategory>(
+                    key: ValueKey(service),
+                    icon: LucideIcons.wrench,
+                    title: 'Problem category',
+                    options: options,
+                    value: options
+                        .where((item) => item.id == category)
+                        .firstOrNull,
+                    labelFor: (item) => item.name,
+                    onChanged: (item) => category = item.id,
+                    validator: (item) =>
+                        item == null ? 'Select a problem category' : null,
+                  ),
+                  MechiFormField(
+                    controller: issue,
+                    label: 'Describe the issue',
+                    maxLength: 240,
+                    validator: (text) => text?.trim().isNotEmpty == true
+                        ? null
+                        : 'Describe the issue',
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SectionTitle('Your vehicle'),
-          Panel.grouped(
-            child: SelectionField<Vehicle>(
-              icon: LucideIcons.car,
-              title: 'Vehicle',
-              options: vehicles,
-              value: vehicle,
-              labelFor: (item) => '${item.name} · ${item.plate}',
-              onChanged: (item) => selected = item.id,
+            const SectionTitle('Your vehicle'),
+            Panel.grouped(
+              child: SelectionField<Vehicle>(
+                icon: LucideIcons.car,
+                title: 'Vehicle',
+                options: vehicles,
+                value: vehicle,
+                labelFor: (item) => '${item.name} · ${item.plate}',
+                onChanged: (item) => selected = item.id,
+              ),
             ),
-          ),
+          ],
           const SectionTitle('Location'),
           Panel.grouped(
             child: SettingsRow(
@@ -377,6 +387,8 @@ class _DriverRequestProgressState extends ConsumerState<DriverRequestProgress>
   List<Json> offers = [];
   String? error;
   bool busy = false;
+  bool manageRequest = false;
+  String? mechanicId;
 
   @override
   String get marketplaceScope => widget.id;
@@ -436,12 +448,82 @@ class _DriverRequestProgressState extends ConsumerState<DriverRequestProgress>
     final quote = selected;
     final jobId = request?['jobId'] as String?;
     final booking = request?['appointment'] as Json?;
+    final snapshot = request?['serviceSnapshot'] as Json?;
+    final vehicle = request?['vehicleSnapshot'] as Json?;
+    final area = snapshot?['area'] as String? ?? '';
+    final service = snapshot?['name'] as String? ?? 'Roadside assistance';
+    final discovery = request?['discovery'] as Json?;
+    final callout = snapshot?['flow'] == 'CALLOUT';
+    if (quote == null && !manageRequest && discovery != null && keepPolling) {
+      final data = MatchDiscovery.fromJson(discovery);
+      final mechanic = data.mechanics
+          .where((item) => item.id == mechanicId)
+          .firstOrNull;
+      if (mechanic != null) {
+        final liveQuote = offers
+            .where(
+              (offer) =>
+                  offer['mechanicId'] == mechanic.id &&
+                  offer['status'] == 'PENDING',
+            )
+            .firstOrNull;
+        return LiveMechanicOverview(
+          mechanic: mechanic,
+          calloutOnly: callout,
+          data: data,
+          service: service,
+          area: area,
+          vehicle:
+              vehicle != null &&
+                  vehicle['make'] is String &&
+                  vehicle['model'] is String &&
+                  vehicle['year'] is int
+              ? Vehicle(
+                  request?['vehicleId'] as String? ?? '',
+                  vehicle['make'] as String,
+                  vehicle['model'] as String,
+                  vehicle['year'] as int,
+                  vehicle['registration'] as String? ?? '',
+                  colour: vehicle['colour'] as String?,
+                  generation: vehicle['generation'] as String?,
+                  variantId: vehicle['variantId'] as String?,
+                )
+              : null,
+          onBack: () => setState(() => mechanicId = null),
+          total: liveQuote == null
+              ? null
+              : minorLabel(
+                  liveQuote['currency'],
+                  liveQuote['totalMinor'],
+                  liveQuote['minorDigits'],
+                ),
+          onQuotation: liveQuote == null
+              ? null
+              : () => setState(() => selected = liveQuote),
+        );
+      }
+      return LiveMechanicDiscovery(
+        data: data,
+        area: area,
+        service: service,
+        status: statusLabel(request!['status']),
+        onBack: context.pop,
+        onProfile: (item) => setState(() => mechanicId = item.id),
+        onManage: () => setState(() => manageRequest = true),
+        error: error,
+        onRefresh: refresh,
+      );
+    }
     return Screen(
-      title: quote == null ? 'Assistance request' : 'Quotation details',
+      title: quote == null
+          ? 'Assistance request'
+          : (callout ? 'Call-out fee' : 'Quotation details'),
       onBack: busy
           ? null
           : quote != null
           ? () => setState(() => selected = null)
+          : manageRequest && keepPolling && discovery != null
+          ? () => setState(() => manageRequest = false)
           : context.pop,
       children: [
         if (error != null) ...[
@@ -451,7 +533,7 @@ class _DriverRequestProgressState extends ConsumerState<DriverRequestProgress>
         if (quote != null) ...[
           quotePanel(quote),
           ActionButton(
-            'Accept quotation',
+            callout ? 'Confirm call-out' : 'Accept quotation',
             busy ||
                     !keepPolling ||
                     !offers.any(
@@ -463,8 +545,10 @@ class _DriverRequestProgressState extends ConsumerState<DriverRequestProgress>
                 : () async {
                     final confirmed = await confirmMarketplace(
                       context,
-                      'Accept quotation?',
-                      'Confirm this quotation to book the mechanic.',
+                      callout ? 'Confirm call-out?' : 'Accept quotation?',
+                      callout
+                          ? 'Confirm this fee to dispatch the operator. Repairs are arranged in person.'
+                          : 'Confirm this quotation to book the mechanic.',
                     );
                     if (mounted && confirmed) {
                       await change('quotations/${quote['id']}/accept');
@@ -472,11 +556,10 @@ class _DriverRequestProgressState extends ConsumerState<DriverRequestProgress>
                   },
           ),
         ] else ...[
-          InformationNotice(
-            request == null
-                ? 'Loading request…'
-                : statusLabel(request!['status']),
-          ),
+          if (request != null)
+            InformationNotice(statusLabel(request!['status']))
+          else if (error == null)
+            const ContentSkeleton(label: 'Loading request…'),
           if (booking != null && jobId == null) ...[
             Panel(
               child: Column(

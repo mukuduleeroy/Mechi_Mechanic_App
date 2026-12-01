@@ -79,24 +79,29 @@ void main() {
         await launch(tester, size, scale, insets);
         final nav = find.byTooltip('Vehicles');
         expect(nav.hitTestable(), findsOneWidget);
-        final action = find.text('History');
-        if (size.height > 640 && scale == 1) {
+        final row = find.byKey(const ValueKey('quick-actions'));
+        final dashboard = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(row, 120, scrollable: dashboard);
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
+        for (final label in [
+          'Breakdown',
+          'Book service',
+          'Track job',
+          'History',
+        ]) {
+          final action = find.text(label);
           expect(action.hitTestable(), findsOneWidget);
-          final card = find
-              .ancestor(of: action, matching: find.byType(InkWell))
-              .first;
           expect(
-            tester.getRect(card).bottom,
-            lessThanOrEqualTo(tester.getRect(find.byType(ListView)).bottom),
+            tester.getBottomLeft(action).dy,
+            lessThan(tester.getTopLeft(nav).dy),
           );
         }
-        await tester.scrollUntilVisible(action, 160);
-        await tester.pumpAndSettle();
-        expect(action.hitTestable(), findsOneWidget);
-        expect(
-          tester.getBottomLeft(action).dy,
-          lessThan(tester.getTopLeft(nav).dy),
-        );
         expect(tester.takeException(), isNull);
       });
     }
@@ -167,7 +172,8 @@ void main() {
   ) async {
     await launch(tester);
     expect(find.text('Hello, Tadiwa M.'), findsOneWidget);
-    double? iconRow;
+    double? iconRow, previousRight;
+    Size? previousSize;
     for (final title in ['Breakdown', 'Book service', 'Track job', 'History']) {
       final label = find.text(title);
       final card = find
@@ -177,7 +183,14 @@ void main() {
         of: card,
         matching: find.byType(CircleAvatar),
       );
-      final midpoint = tester.getCenter(card).dx;
+      final rect = tester.getRect(card);
+      expect(rect.size, previousSize ?? const Size(83.5, 88));
+      previousSize = rect.size;
+      if (previousRight != null) {
+        expect(rect.left - previousRight, closeTo(8, .01));
+      }
+      previousRight = rect.right;
+      final midpoint = rect.center.dx;
       final iconCenter = tester.getCenter(icon);
       expect(iconCenter.dx, closeTo(midpoint, .01));
       expect(tester.getCenter(label).dx, closeTo(midpoint, .01));
@@ -185,6 +198,23 @@ void main() {
         tester.getBottomLeft(icon).dy,
         lessThan(tester.getTopLeft(label).dy),
       );
+      expect(tester.getSize(icon), const Size(32, 32));
+      expect(
+        (tester.getTopLeft(icon).dy + tester.getBottomLeft(label).dy) / 2,
+        closeTo(rect.center.dy, .01),
+      );
+      final avatar = tester.widget<CircleAvatar>(icon);
+      expect(
+        avatar.backgroundColor,
+        title == 'Breakdown'
+            ? Mechi.white.withValues(alpha: .16)
+            : Mechi.canvas,
+      );
+      final ink = tester.widget<Icon>(
+        find.descendant(of: icon, matching: find.byType(Icon)),
+      );
+      expect(ink.size, 19);
+      expect(ink.color, title == 'Breakdown' ? Mechi.white : Mechi.ink);
       iconRow ??= iconCenter.dy;
       expect(iconCenter.dy, closeTo(iconRow, .01));
     }
@@ -307,7 +337,7 @@ void main() {
     await tapLabel(tester, 'Foundations');
     expect(find.text('Typography'), findsOneWidget);
     await tapLabel(tester, 'Garage');
-    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Notifications, 1 unread'), findsOneWidget);
     await tapLabel(tester, 'Services');
     expect(find.byTooltip('Zoom in'), findsOneWidget);
     expect(tester.takeException(), isNull);

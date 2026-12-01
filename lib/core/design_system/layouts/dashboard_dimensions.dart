@@ -16,7 +16,6 @@ final class DashboardDimensions {
     heroHeight = baseHero + delta * .32;
     infoHeight = (204 + delta * .34).clamp(184.0, 236.0);
     mapHeight = (138 + delta * .20).clamp(126.0, 156.0);
-    quickHeight = (94 + delta * .14).clamp(88.0, 108.0);
   }
 
   static const navHeight = 55.0;
@@ -24,5 +23,5 @@ final class DashboardDimensions {
   late final double heroHeight;
   late final double infoHeight;
   late final double mapHeight;
-  late final double quickHeight;
+  double get quickHeight => 88;
 }

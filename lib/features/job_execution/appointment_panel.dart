@@ -30,7 +30,7 @@ class _AppointmentPanelState extends ConsumerState<AppointmentPanel>
       reason = TextEditingController();
   List<Json> appointments = [], windows = [];
   String? error, cancelId;
-  bool editor = false, busy = false;
+  bool editor = false, busy = false, loaded = false;
   Timer? clock;
 
   @override
@@ -75,6 +75,7 @@ class _AppointmentPanelState extends ConsumerState<AppointmentPanel>
         : const [];
     if (mounted) {
       setState(() {
+        loaded = true;
         appointments = rows.cast<Json>();
         windows = shifts.cast<Json>();
       });
@@ -142,7 +143,12 @@ class _AppointmentPanelState extends ConsumerState<AppointmentPanel>
       children: [
         if (error != null) InformationNotice(error!),
         const SectionTitle('Appointments'),
-        if (appointments.isEmpty)
+        if (!loaded && error == null)
+          const ContentSkeleton(
+            label: 'Loading appointments…',
+            layout: SkeletonLayout.list,
+          ),
+        if (loaded && appointments.isEmpty)
           const InformationNotice('No scheduled appointments.'),
         for (final item in appointments)
           Panel(

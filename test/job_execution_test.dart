@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mechi/core/design_system/design_system.dart';
 import 'package:mechi/features/account/backend.dart';
 import 'package:mechi/features/job_execution/appointment_panel.dart';
 import 'package:mechi/features/job_execution/execution_panel.dart';
@@ -13,10 +14,12 @@ import 'package:mechi/features/assistance/demo_map.dart';
 import 'package:mechi/features/marketplace/marketplace_data.dart';
 
 class _JobStore implements MarketplaceRepository {
+  bool read = false;
   final calls = <({String path, Json? body, String? key})>[];
 
   @override
   Future<Json> post(String path, {Json? body, String? key}) async {
+    if (path == 'notifications/notice/read') read = true;
     calls.add((path: path, body: body, key: key));
     if (path.endsWith('/cancel') && calls.length == 1) {
       throw const ApiFailure(null, null, null, 'Connection lost');
@@ -26,6 +29,9 @@ class _JobStore implements MarketplaceRepository {
 
   @override
   Future<T> get<T>(String path, {Map<String, dynamic>? query}) async {
+    if (path == 'notifications/unread-count') {
+      return {'count': read ? 0 : 1} as T;
+    }
     if (path == 'notifications') {
       return <Json>[
             {
@@ -269,6 +275,72 @@ void main() {
     },
   );
 
+  testWidgets('bell refreshes after its notification is opened', (
+    tester,
+  ) async {
+    final store = _JobStore();
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: ConnectedNotificationBell(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                builder: (_) => JobNotifications(openJob: (_) {}),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [marketplaceProvider.overrideWithValue(store)],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Notifications, 1 unread'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Assigned job cancelled'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notifications, 1 unread'), findsNothing);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'skeleton layouts fit narrow screens and expose a loading label',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 240,
+                child: SingleChildScrollView(
+                  child: ContentSkeleton(
+                    label: 'Loading vehicles',
+                    layout: SkeletonLayout.list,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(find.byType(ContentSkeleton)).label,
+        'Loading vehicles',
+      );
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+    },
+  );
+
   testWidgets('working windows use themed date and time pickers', (
     tester,
   ) async {
@@ -316,6 +388,55 @@ void main() {
     expect(find.text('Confirm arrival'), findsOneWidget);
     expect(find.text('Share foreground location'), findsOneWidget);
     expect(find.text('Confirm completion'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('call-out mechanic sees navigation and an arrival handoff', (
+    tester,
+  ) async {
+    Future<void> show(String status) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [marketplaceProvider.overrideWithValue(_JobStore())],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: JobExecutionPanel(
+                  id: 'callout',
+                  mechanic: true,
+                  job: {
+                    'status': status,
+                    'serviceSnapshot': {
+                      'flow': 'CALLOUT',
+                      'name': 'Battery and starting',
+                      'area': 'Eastlea',
+                    },
+                    'priceSnapshot': {
+                      'currency': 'USD',
+                      'totalMinor': '500',
+                      'minorDigits': 2,
+                    },
+                    'location': {'latitude': -17.828, 'longitude': 31.079},
+                  },
+                  refreshJob: () async {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show('EN_ROUTE');
+    expect(find.text('Head to the vehicle'), findsOneWidget);
+    expect(find.text('Open navigation'), findsOneWidget);
+    expect(find.text('I’ve arrived'), findsOneWidget);
+    expect(find.text('Service timeline'), findsNothing);
+    await show('COMPLETED');
+    expect(find.text('You’ve arrived.'), findsOneWidget);
+    expect(find.text('USD 5.00'), findsOneWidget);
+    expect(find.text('I’ve arrived'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

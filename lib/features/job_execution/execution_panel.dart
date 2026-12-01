@@ -7,9 +7,13 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../core/design_system/design_system.dart';
 import '../account/backend.dart';
+import '../account/session.dart';
 import '../marketplace/marketplace_data.dart';
-import '../marketplace/driver_marketplace_screens.dart' show confirmMarketplace;
+import '../marketplace/driver_marketplace_screens.dart'
+    show confirmMarketplace, quotePanel;
 import 'native_job_actions.dart';
+import 'job_conversation.dart';
+import 'driver_checkout.dart';
 import 'tracking_map.dart';
 import '../mechanic/mechanic_data.dart';
 
@@ -58,7 +62,10 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
   DateTime? lastSent;
   final submission = SubmissionKey();
   final first = TextEditingController(), second = TextEditingController();
-  final conversation = GlobalKey();
+  final chatMessages = ValueNotifier<AsyncSnapshot<List<Json>>>(
+    const AsyncSnapshot.waiting(),
+  );
+  final participantOnline = ValueNotifier<bool?>(null);
   final trackingMap = GlobalKey();
   List<Json> events = [], timeline = [];
   Json? location, directions;
@@ -71,7 +78,7 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     'WORKSHOP_OR_TOWING': 'Specialised workshop or towing required',
   };
   bool busy = false, sendingLocation = false, socketReady = false;
-  bool visible = true;
+  bool visible = true, timelineLoaded = false;
   int socketEpoch = 0, cursor = 0;
   io.Socket? socket;
   Timer? locationTimer, reconnect, subscriptionDeadline, freshnessDeadline;
@@ -82,6 +89,8 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
   bool get closed =>
       const {'COMPLETED', 'CANCELLED', 'UNSUCCESSFUL'}.contains(status);
   bool get watchJob => !closed || widget.job['interventionRequired'] == true;
+  bool get callout =>
+      (widget.job['serviceSnapshot'] as Json?)?['flow'] == 'CALLOUT';
   bool get travelling => const {'EN_ROUTE', 'ARRIVED'}.contains(status);
   String get path => 'jobs/${widget.id}';
   @override
@@ -150,6 +159,15 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
           unawaited(refresh());
         }
       });
+      connection.on('job-presence', (packet) {
+        if (mounted &&
+            epoch == socketEpoch &&
+            packet is Map &&
+            packet['jobId'] == widget.id &&
+            packet['otherOnline'] is bool) {
+          participantOnline.value = packet['otherOnline'] as bool;
+        }
+      });
       connection.on('job-location', (packet) {
         if (packet is Map && packet['jobId'] == widget.id) unawaited(refresh());
       });
@@ -175,6 +193,7 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     socket?.dispose();
     socket = null;
     socketReady = false;
+    participantOnline.value = null;
   }
 
   @override
@@ -219,6 +238,8 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     freshnessDeadline?.cancel();
     first.dispose();
     second.dispose();
+    chatMessages.dispose();
+    participantOnline.dispose();
     super.dispose();
   }
 
@@ -252,16 +273,64 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     }
     setState(() {
       timeline = history.cast<Json>();
+      timelineLoaded = true;
       events = [...events, ...changes.cast<Json>()];
       if (changes.isNotEmpty) cursor = (changes.last as Json)['version'] as int;
       if (accept) location = tracking;
     });
+    if (changes.isNotEmpty || !chatMessages.value.hasData) {
+      chatMessages.value = AsyncSnapshot.withData(
+        ConnectionState.done,
+        events.where((entry) => entry['kind'] == 'MESSAGE').toList(),
+      );
+    }
     if (changes.length == 50) unawaited(refresh());
   }
 
   @override
   void pollError(Object error) {
-    if (mounted) setState(() => problem = marketplaceError(error));
+    if (!mounted) return;
+    final message = marketplaceError(error);
+    if (!chatMessages.value.hasData) {
+      chatMessages.value = AsyncSnapshot.withError(
+        ConnectionState.done,
+        message,
+      );
+    }
+    setState(() => problem = message);
+  }
+
+  void openConversation() {
+    final repo = ref.read(marketplaceProvider);
+    final name = widget.mechanic
+        ? 'Driver'
+        : (widget.job['mechanic'] as Json?)?['displayName'] as String? ??
+              'Mechanic';
+    final messageKey = SubmissionKey();
+    unawaited(
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => JobConversation(
+            name: name,
+            owner: ref.read(sessionProvider).account?.id,
+            messages: chatMessages,
+            online: participantOnline,
+            onSend: closed
+                ? null
+                : (message) async {
+                    final body = {'text': message};
+                    await repo.post(
+                      '$path/messages',
+                      body: body,
+                      key: messageKey.forPayload(body),
+                    );
+                    messageKey.reset();
+                    if (mounted) await refresh();
+                  },
+          ),
+        ),
+      ),
+    );
   }
 
   void stopLocation() {
@@ -397,8 +466,8 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     }
   }
 
-  Future<void> command(String command, Json body) async {
-    if (busy) return;
+  Future<bool> command(String command, Json body) async {
+    if (busy) return false;
     setState(() {
       busy = true;
       problem = null;
@@ -411,13 +480,14 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
             body: body,
             key: submission.forPayload({'command': command, ...body}),
           );
-      if (!mounted) return;
+      if (!mounted) return false;
       submission.reset();
       first.clear();
       second.clear();
       unsuccessfulReason = null;
       setState(() => pending = null);
       await refresh();
+      return true;
     } catch (error) {
       if (mounted) {
         setState(() => problem = marketplaceError(error));
@@ -425,6 +495,7 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
           unawaited(refresh());
         }
       }
+      return false;
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -455,6 +526,132 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
     secondary: secondary,
   );
 
+  Widget _mechanicCallout(
+    BuildContext context, {
+    required Offset? destination,
+    required Json? gps,
+    required bool fresh,
+  }) {
+    final type = Theme.of(context).textTheme;
+    final service = widget.job['serviceSnapshot'] as Json;
+    final price = widget.job['priceSnapshot'] as Json;
+    final fee = minorLabel(
+      price['currency'],
+      price['totalMinor'],
+      price['minorDigits'],
+    );
+    final arrived = status == 'COMPLETED';
+    return Column(
+      spacing: Mechi.pageItemGap,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (problem != null) InformationNotice(problem!),
+        if (!arrived && destination != null)
+          JobTrackingMap(
+            key: trackingMap,
+            destination: destination,
+            fix: fresh ? gps : null,
+            route: fresh ? directions : null,
+          ),
+        Panel(
+          color: arrived ? Mechi.navy : Mechi.white,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Mechi.gap,
+            children: [
+              ChipLabel(
+                arrived ? 'Arrived' : operationalStatus(status),
+                icon: arrived ? LucideIcons.check : LucideIcons.navigation,
+              ),
+              Text(
+                arrived ? 'You’ve arrived.' : 'Head to the vehicle',
+                style: type.headlineMedium?.copyWith(
+                  color: arrived ? Mechi.white : Mechi.ink,
+                ),
+              ),
+              Text(
+                arrived
+                    ? 'Your arrival has been shared with the driver.'
+                    : 'Follow navigation to the driver’s confirmed location.',
+                style: type.bodyMedium?.copyWith(
+                  color: arrived ? Mechi.white : Mechi.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Panel(
+          child: Column(
+            children: [
+              InfoRow('Service', service['name'] as String),
+              InfoRow('Driver’s location', service['area'] as String),
+              InfoRow('Agreed call-out fee', fee, bold: true),
+              if (!arrived && travelling)
+                InfoRow(
+                  'Location sharing',
+                  fresh ? 'Sharing location' : 'Location unavailable or stale',
+                ),
+            ],
+          ),
+        ),
+        if (arrived)
+          const InformationNotice('You can now assist the driver in person.')
+        else ...[
+          if (destination != null)
+            ActionButton(
+              'Open navigation',
+              busy
+                  ? null
+                  : () async {
+                      if (status == 'CONFIRMED' &&
+                          !await command('start-journey', {
+                            'version': version,
+                          })) {
+                        return;
+                      }
+                      if (mounted) await externalNavigation(destination);
+                    },
+            ),
+          if (travelling && locationTimer == null)
+            ActionButton(
+              'Share foreground location',
+              () => publishLocation(permission: true),
+              secondary: true,
+            ),
+          Panel(
+            child: Column(
+              spacing: Mechi.gap,
+              children: [
+                ActionButton('Call driver', callParticipant, secondary: true),
+                ActionButton(
+                  'Open job conversation',
+                  openConversation,
+                  secondary: true,
+                ),
+                if (widget.job['interventionRequired'] != true)
+                  action(
+                    'Cancel assigned job',
+                    'cancel',
+                    needsText: true,
+                    secondary: true,
+                  ),
+              ],
+            ),
+          ),
+          if (status == 'EN_ROUTE') action('I’ve arrived', 'arrive'),
+        ],
+        if (arrived)
+          Panel(
+            child: ActionButton(
+              'View job conversation',
+              openConversation,
+              secondary: true,
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.watch(marketplaceProvider);
@@ -465,6 +662,17 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
         location?['stale'] == false &&
         observed != null &&
         DateTime.now().difference(observed) < const Duration(seconds: 20);
+    if (widget.mechanic &&
+        callout &&
+        pending == null &&
+        const {'CONFIRMED', 'EN_ROUTE', 'COMPLETED'}.contains(status)) {
+      return _mechanicCallout(
+        context,
+        destination: destination,
+        gps: gps,
+        fresh: fresh,
+      );
+    }
     final disputed = events.any((event) => event['kind'] == 'DISPUTE');
     final cancellation = timeline
         .where(
@@ -477,12 +685,62 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
         .where((event) => event['kind'] == 'PRICE_REQUESTED')
         .lastOrNull;
     final edit = pending;
+    final completion = events
+        .where((entry) => entry['kind'] == 'COMPLETION')
+        .lastOrNull;
+    final completionPrice =
+        (completion?['payload'] as Json?)?['approvedPrice'] as Json?;
     return Column(
       spacing: Mechi.gap,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (problem != null) InformationNotice(problem!),
+        if (!widget.mechanic &&
+            completionPrice != null &&
+            const {'COMPLETION_SUBMITTED', 'COMPLETED'}.contains(status))
+          quotePanel(completionPrice),
+        if (!widget.mechanic &&
+            const {
+              'ARRIVED',
+              'DIAGNOSING',
+              'AWAITING_APPROVAL',
+              'IN_PROGRESS',
+            }.contains(status))
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionTitle('Work and parts'),
+                if (events
+                        .where((entry) => entry['kind'] == 'DIAGNOSIS')
+                        .lastOrNull?['payload']
+                    case final Json diagnosis) ...[
+                  Text(diagnosis['findings'] as String),
+                  InfoRow(
+                    'Recommended work',
+                    diagnosis['recommendedWork'] as String,
+                  ),
+                ] else
+                  const Text('Waiting for the mechanic’s inspection update.'),
+                if ((events
+                            .where((entry) => entry['kind'] == 'PRICE_APPROVED')
+                            .lastOrNull?['payload'] ??
+                        widget.job['priceSnapshot'])
+                    case final Json price)
+                  InfoRow(
+                    'Approved price',
+                    minorLabel(
+                      price['currency'],
+                      price['totalMinor'],
+                      price['minorDigits'],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         const SectionTitle('Service timeline'),
+        if (!timelineLoaded && problem == null)
+          const ContentSkeleton(label: 'Loading service timeline…'),
         if (timeline.isNotEmpty)
           Panel(
             child: Column(
@@ -572,9 +830,25 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
             ),
         ],
         if (widget.mechanic && !closed) ...[
-          if (status == 'CONFIRMED') action('Start journey', 'start-journey'),
+          if (status == 'CONFIRMED')
+            if (callout && destination != null)
+              ActionButton(
+                'Start navigation',
+                busy
+                    ? null
+                    : () async {
+                        final started = await command('start-journey', {
+                          'version': version,
+                        });
+                        if (mounted && started) {
+                          await externalNavigation(destination);
+                        }
+                      },
+              )
+            else
+              action('Start journey', 'start-journey'),
           if (status == 'EN_ROUTE')
-            action('Confirm arrival', 'arrive', needsText: true),
+            action('Confirm arrival', 'arrive', needsText: !callout),
           if (status == 'ARRIVED') action('Start diagnosis', 'start-diagnosis'),
           if (status == 'DIAGNOSING') ...[
             action('Record diagnosis', 'diagnostics', needsText: true),
@@ -652,11 +926,36 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
             callParticipant,
             secondary: true,
           ),
-          ActionButton('Open job conversation', () {
-            final target = conversation.currentContext;
-            if (target != null) unawaited(Scrollable.ensureVisible(target));
-          }, secondary: true),
         ],
+        ActionButton(
+          'Open job conversation',
+          openConversation,
+          secondary: true,
+        ),
+        if (!widget.mechanic && status == 'COMPLETED' && callout)
+          const InformationNotice(
+            'The operator arrived. Arrange service and in-person payment directly.',
+          ),
+        if (!widget.mechanic &&
+            status == 'COMPLETED' &&
+            (!callout || DriverCheckout.simulationEnabled))
+          ActionButton(
+            callout ? 'Try mobile money (simulation)' : 'Continue to payment',
+            completionPrice == null
+                ? null
+                : () {
+                    unawaited(
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => DriverCheckout(
+                            job: widget.job,
+                            price: completionPrice,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+          ),
         if ((!closed || status == 'UNSUCCESSFUL') && !disputed)
           action(
             'Raise a dispute',
@@ -765,24 +1064,13 @@ class _JobExecutionPanelState extends ConsumerState<JobExecutionPanel>
               ],
             ),
           ),
-        Column(
-          key: conversation,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SectionTitle('Job conversation'),
-            if (!closed) action('Send message', 'messages', needsText: true),
-          ],
-        ),
         for (final entry in events.reversed)
           if (entry['payload'] case final Json payload)
-            if (entry['kind'] == 'MESSAGE' ||
-                entry['kind'] == 'DIAGNOSIS' ||
-                entry['kind'] == 'COMPLETION')
+            if (entry['kind'] == 'DIAGNOSIS' || entry['kind'] == 'COMPLETION')
               Panel(
                 child: Column(
                   children: [
                     SectionTitle(switch (entry['kind']) {
-                      'MESSAGE' => 'Message',
                       'DIAGNOSIS' => 'Diagnosis',
                       _ => 'Service summary',
                     }),

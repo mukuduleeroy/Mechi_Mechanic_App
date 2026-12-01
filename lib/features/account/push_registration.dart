@@ -32,19 +32,22 @@ class PushRegistration {
       }.contains(defaultTargetPlatform) &&
       api != null;
 
-  Future<void> register() async {
+  Future<bool> register() async {
     final backend = api;
     final owner = backend?.auth.currentUser?.uid;
-    if (!enabled || backend == null || owner == null || stopping) return;
+    if (!enabled || backend == null || owner == null || stopping) return false;
     final messenger = FirebaseMessaging.instance;
     final permission = await messenger.requestPermission();
     if (permission.authorizationStatus == AuthorizationStatus.denied ||
         permission.authorizationStatus == AuthorizationStatus.notDetermined) {
-      return;
+      return false;
     }
-    if (defaultTargetPlatform == TargetPlatform.iOS &&
-        await messenger.getAPNSToken() == null) {
-      throw StateError('APNs registration is unavailable');
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      for (var attempt = 0; await messenger.getAPNSToken() == null; attempt++) {
+        if (stopping || backend.auth.currentUser?.uid != owner) return false;
+        if (attempt == 9) throw StateError('APNs registration is unavailable');
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
     }
     final preferences = await SharedPreferences.getInstance();
     final installation =
@@ -87,19 +90,20 @@ class PushRegistration {
     final token = await messenger.getToken();
     if (token == null) throw StateError('Device registration is unavailable');
     await send(token);
-    if (stopping || backend.auth.currentUser?.uid != owner) return;
+    if (stopping || backend.auth.currentUser?.uid != owner) return false;
     await messenger.setForegroundNotificationPresentationOptions(
       alert: true,
       sound: false,
       badge: false,
     );
     await tokens?.cancel();
-    if (stopping || backend.auth.currentUser?.uid != owner) return;
+    if (stopping || backend.auth.currentUser?.uid != owner) return false;
     // The backend sends through the Admin SDK registration-token contract.
     // ignore: deprecated_member_use
     tokens = messenger.onTokenRefresh.listen((value) {
       unawaited(send(value).catchError((Object _) {}));
     });
+    return true;
   }
 
   Future<void> revoke() async {

@@ -145,8 +145,23 @@ class SessionController extends Notifier<Session> {
       Account account;
       try {
         account = Account.fromJson(
-          await _api!.request<Json>('GET', 'auth/me', cancelToken: pending),
+          await _api!.request<Json>(
+            'GET',
+            'auth/me',
+            cancelToken: pending,
+            ownerUid: user.uid,
+          ),
         );
+        if (account.status == AccountStatus.active) {
+          account = Account.fromJson(
+            await _api!.request<Json>(
+              'POST',
+              'auth/sync-identity',
+              cancelToken: pending,
+              ownerUid: user.uid,
+            ),
+          );
+        }
       } on DioException catch (error) {
         if (ApiFailure.of(error).code != 'ACCOUNT_UNPROVISIONED') rethrow;
         account = Account.fromJson(
@@ -154,6 +169,7 @@ class SessionController extends Notifier<Session> {
             'POST',
             'auth/bootstrap',
             cancelToken: pending,
+            ownerUid: user.uid,
           ),
         );
       }

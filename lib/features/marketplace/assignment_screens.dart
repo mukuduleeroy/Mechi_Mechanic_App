@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/design_system.dart';
 import '../account/backend.dart';
+import '../assistance/domain.dart';
+import '../assistance/mechanic_components.dart';
+import '../garage/vehicle_image.dart';
 import '../job_execution/execution_panel.dart';
 import '../job_execution/appointment_panel.dart';
 import 'driver_marketplace_screens.dart';
@@ -66,35 +69,50 @@ class _MarketplaceAssignmentsState extends ConsumerState<MarketplaceAssignments>
   Widget build(BuildContext context) {
     ref.watch(marketplaceProvider);
     final record = detail;
+    final simpleCallout =
+        widget.mechanic &&
+        (record?['serviceSnapshot'] as Json?)?['flow'] == 'CALLOUT' &&
+        const {
+          'CONFIRMED',
+          'EN_ROUTE',
+          'COMPLETED',
+        }.contains(record?['status']);
     final content = <Widget>[
       if (error != null) ...[
         InformationNotice(error!),
         ActionButton('Refresh', refresh),
       ],
       if (record != null) ...[
-        ChipLabel(operationalStatus(record['status'])),
-        Panel(
-          child: Column(
-            children: [
-              InfoRow('Job reference', record['id'] as String),
-              InfoRow('Mechanic', record['mechanic']['displayName'] as String),
-              InfoRow(
-                'Vehicle',
-                "${record['vehicleSnapshot']['make']} ${record['vehicleSnapshot']['model']}",
-              ),
-              InfoRow('Service', record['serviceSnapshot']['name'] as String),
-              InfoRow(
-                'Service area',
-                record['serviceSnapshot']['area'] as String,
-              ),
-              if (record['interventionRequired'] == true)
-                const InformationNotice(
-                  'This assignment requires operational review.',
+        if (!widget.mechanic) _DriverAssignmentHeader(record),
+        if (widget.mechanic && !simpleCallout)
+          ChipLabel(operationalStatus(record['status'])),
+        if (widget.mechanic && !simpleCallout)
+          Panel(
+            child: Column(
+              children: [
+                InfoRow('Job reference', record['id'] as String),
+                InfoRow(
+                  'Mechanic',
+                  record['mechanic']['displayName'] as String,
                 ),
-            ],
+                InfoRow(
+                  'Vehicle',
+                  "${record['vehicleSnapshot']['make']} ${record['vehicleSnapshot']['model']}",
+                ),
+                InfoRow('Service', record['serviceSnapshot']['name'] as String),
+                InfoRow(
+                  'Service area',
+                  record['serviceSnapshot']['area'] as String,
+                ),
+                if (record['interventionRequired'] == true)
+                  const InformationNotice(
+                    'This assignment requires operational review.',
+                  ),
+              ],
+            ),
           ),
-        ),
-        quotePanel(record['priceSnapshot'] as Json),
+        if (widget.mechanic && !simpleCallout)
+          quotePanel(record['priceSnapshot'] as Json),
         JobExecutionPanel(
           key: ValueKey(record['id']),
           id: record['id'] as String,
@@ -103,9 +121,16 @@ class _MarketplaceAssignmentsState extends ConsumerState<MarketplaceAssignments>
           refreshJob: poll,
         ),
       ] else if (selectedJob != null) ...[
-        const InformationNotice('Loading assignment…'),
+        const ContentSkeleton(
+          label: 'Loading assignment…',
+          layout: SkeletonLayout.card,
+        ),
       ] else ...[
-        if (jobs == null) const InformationNotice('Loading assignments…'),
+        if (jobs == null && error == null)
+          const ContentSkeleton(
+            label: 'Loading assignments…',
+            layout: SkeletonLayout.list,
+          ),
         if (jobs?.isEmpty == true)
           const InformationNotice('No confirmed assignments.'),
         for (final job in jobs ?? const <Json>[])
@@ -147,7 +172,20 @@ class _MarketplaceAssignmentsState extends ConsumerState<MarketplaceAssignments>
     ];
     if (!widget.mechanic) {
       return Screen(
-        title: widget.id == null ? 'Job history' : 'Confirmed assignment',
+        title: widget.id == null
+            ? 'Job history'
+            : switch (record?['status']) {
+                'ARRIVED' ||
+                'DIAGNOSING' ||
+                'AWAITING_APPROVAL' ||
+                'IN_PROGRESS' => 'Repair status',
+                'COMPLETED'
+                    when (record?['serviceSnapshot'] as Json?)?['flow'] ==
+                        'CALLOUT' =>
+                  'Call-out complete',
+                'COMPLETION_SUBMITTED' || 'COMPLETED' => 'Job summary',
+                _ => 'Confirmed assignment',
+              },
         onBack: context.pop,
         children: content,
       );
@@ -166,6 +204,99 @@ class _MarketplaceAssignmentsState extends ConsumerState<MarketplaceAssignments>
           }, secondary: true),
         ...content,
       ],
+    );
+  }
+}
+
+class _DriverAssignmentHeader extends StatelessWidget {
+  const _DriverAssignmentHeader(this.job);
+
+  final Json job;
+
+  @override
+  Widget build(BuildContext context) {
+    final snapshot = job['vehicleSnapshot'] as Json;
+    final service = job['serviceSnapshot'] as Json;
+    final status = job['status'];
+    final repair = const {
+      'ARRIVED',
+      'DIAGNOSING',
+      'AWAITING_APPROVAL',
+      'IN_PROGRESS',
+    }.contains(status);
+    final complete = const {
+      'COMPLETION_SUBMITTED',
+      'COMPLETED',
+    }.contains(status);
+    final make = snapshot['make'] as String?;
+    final model = snapshot['model'] as String?;
+    final vehicle = make != null && model != null && snapshot['year'] is int
+        ? Vehicle(
+            job['vehicleId'] as String? ?? '',
+            make,
+            model,
+            snapshot['year'] as int,
+            snapshot['registration'] as String? ?? '',
+            colour: snapshot['colour'] as String?,
+            generation: snapshot['generation'] as String?,
+            variantId: snapshot['variantId'] as String?,
+          )
+        : null;
+    final mechanic = (job['mechanic'] as Json)['displayName'] as String;
+    return Panel(
+      child: Column(
+        spacing: Mechi.pageItemGap,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MechanicIdentity.summary(
+            name: mechanic,
+            specialty: service['name'] as String,
+          ),
+          ChipLabel(
+            operationalStatus(status),
+            icon: complete ? LucideIcons.shieldCheck : LucideIcons.wrench,
+          ),
+          if (vehicle != null && !complete) VehicleImage(vehicle, height: 100),
+          if (repair) ...[
+            const Divider(height: 1, color: Mechi.line),
+            const SectionTitle('Service milestones'),
+            SettingsRow(
+              title: 'Inspection',
+              icon: LucideIcons.locateFixed,
+              subtitle: switch (status) {
+                'ARRIVED' => 'Awaiting inspection',
+                'DIAGNOSING' => 'In progress',
+                _ => 'Completed',
+              },
+            ),
+            SettingsRow(
+              title: 'Repair',
+              icon: LucideIcons.wrench,
+              subtitle: switch (status) {
+                'IN_PROGRESS' => 'In progress',
+                'AWAITING_APPROVAL' => 'Awaiting approval',
+                _ => 'Pending inspection',
+              },
+            ),
+            const SettingsRow(
+              title: 'Customer review',
+              icon: LucideIcons.shieldCheck,
+              subtitle: 'Pending completion',
+            ),
+          ],
+          const Divider(height: 1, color: Mechi.line),
+          InfoRow(
+            'Vehicle',
+            vehicle?.name ?? [make, model].whereType<String>().join(' '),
+          ),
+          InfoRow('Service area', service['area'] as String),
+          if (complete) InfoRow('Job reference', job['id'] as String),
+          if (job['interventionRequired'] == true)
+            const InformationNotice(
+              'This assignment requires operational review.',
+            ),
+        ],
+      ),
     );
   }
 }

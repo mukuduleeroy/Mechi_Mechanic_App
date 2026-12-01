@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,13 +21,24 @@ Future<void> main() async {
     return;
   }
   late final MechiApi? api;
+  const privateStaging = bool.hasEnvironment('MECHI_STAGING_CA_PEM');
   try {
     api = await BackendConfiguration.current.initialize();
-  } catch (_) {
+  } catch (error) {
+    if (privateStaging) {
+      stderr.writeln(
+        'Mechi staging initialization failed (${error.runtimeType})',
+      );
+    }
     runApp(const MechiConfigurationUnavailable());
     return;
   }
   final prefs = await SharedPreferences.getInstance();
+  if (privateStaging) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      stderr.writeln('Mechi staging rendered its first frame');
+    });
+  }
   runApp(
     ProviderScope(
       overrides: [

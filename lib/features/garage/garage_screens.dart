@@ -32,6 +32,7 @@ class HomeScreen extends ConsumerWidget {
     final vehicle = garage.activeOrNull;
     final owner = connected ? ref.watch(sessionProvider).account?.id : null;
     final driver = owner == null ? null : ref.watch(driverDataProvider(owner));
+    final loadingGarage = driver?.isLoading == true && driver?.value == null;
     final active = connected ? null : ref.watch(jobsProvider.notifier).active;
     if (!connected) ref.watch(jobsProvider);
     void request(Service service) => active == null
@@ -85,18 +86,26 @@ class HomeScreen extends ConsumerWidget {
                               vehicle: vehicle,
                               customer: demoName ?? garage.customer,
                               height: dimensions.heroHeight,
-                              hasActiveJob: active != null,
-                              onNotifications: showStatus,
+                              notifications: owner != null
+                                  ? ConnectedNotificationBell(
+                                      key: ValueKey(owner),
+                                      onPressed: showStatus,
+                                      filled: true,
+                                    )
+                                  : NotificationBell(
+                                      onPressed: showStatus,
+                                      filled: true,
+                                    ),
                             ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (driver?.isLoading == true &&
-                                      driver?.value == null)
-                                    const InformationNotice(
-                                      'Loading your garage…',
+                                  if (loadingGarage)
+                                    const ContentSkeleton(
+                                      label: 'Loading your garage…',
+                                      layout: SkeletonLayout.dashboard,
                                     ),
                                   if (driver?.hasError == true) ...[
                                     InformationNotice(
@@ -111,97 +120,100 @@ class HomeScreen extends ConsumerWidget {
                                       ),
                                     ),
                                   ],
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minHeight: dimensions.infoHeight,
-                                    ),
-                                    child: IntrinsicHeight(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(
-                                            flex: 54,
-                                            child: Panel(
-                                              padding: const EdgeInsets.all(14),
-                                              child: Column(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    'Your vehicle',
-                                                    style:
-                                                        typography.titleMedium,
-                                                  ),
-                                                  Text(
-                                                    'Registration',
-                                                    style: typography.bodySmall,
-                                                  ),
-                                                  const SizedBox(
-                                                    height: Mechi.gap,
-                                                  ),
-                                                  Text(
-                                                    vehicle?.plate ??
-                                                        'No vehicle added',
-                                                    style:
-                                                        typography.titleLarge,
-                                                  ),
-                                                  const SizedBox(
-                                                    height: Mechi.gap,
-                                                  ),
-                                                  if (vehicle != null)
-                                                    VehicleColourLabel(
-                                                      vehicle.colour,
+                                  if (!loadingGarage)
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minHeight: dimensions.infoHeight,
+                                      ),
+                                      child: IntrinsicHeight(
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Expanded(
+                                              flex: 54,
+                                              child: Panel(
+                                                padding: DashboardMetric
+                                                    .contentPadding,
+                                                child: Column(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      'Your vehicle',
+                                                      style: typography
+                                                          .titleMedium,
                                                     ),
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        context.push('/garage'),
-                                                    child: const Text(
-                                                      'Manage vehicle',
+                                                    Text(
+                                                      'Registration',
+                                                      style:
+                                                          typography.bodySmall,
+                                                    ),
+                                                    const SizedBox(
+                                                      height: Mechi.gap,
+                                                    ),
+                                                    Text(
+                                                      vehicle?.plate ??
+                                                          'No vehicle added',
+                                                      style:
+                                                          typography.titleLarge,
+                                                    ),
+                                                    const SizedBox(
+                                                      height: Mechi.gap,
+                                                    ),
+                                                    if (vehicle != null)
+                                                      VehicleColourLabel(
+                                                        vehicle.colour,
+                                                      ),
+                                                    TextButton(
+                                                      onPressed: () => context
+                                                          .push('/garage'),
+                                                      child: const Text(
+                                                        'Manage vehicle',
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              flex: 46,
+                                              child: Column(
+                                                children: [
+                                                  Expanded(
+                                                    child: DashboardMetric(
+                                                      LucideIcons.shieldCheck,
+                                                      connected
+                                                          ? 'Unavailable'
+                                                          : active == null
+                                                          ? 'Ready to help'
+                                                          : 'Job active',
+                                                      'Assistance',
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  Expanded(
+                                                    child: DashboardMetric(
+                                                      LucideIcons.clock,
+                                                      nearest == null
+                                                          ? 'Unavailable'
+                                                          : '${nearest.eta} min',
+                                                      nearest == null
+                                                          ? 'Live availability'
+                                                          : 'Nearest · Demo',
                                                     ),
                                                   ),
                                                 ],
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            flex: 46,
-                                            child: Column(
-                                              children: [
-                                                Expanded(
-                                                  child: DashboardMetric(
-                                                    LucideIcons.shieldCheck,
-                                                    connected
-                                                        ? 'Unavailable'
-                                                        : active == null
-                                                        ? 'Ready to help'
-                                                        : 'Job active',
-                                                    'Assistance',
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 10),
-                                                Expanded(
-                                                  child: DashboardMetric(
-                                                    LucideIcons.clock,
-                                                    nearest == null
-                                                        ? 'Unavailable'
-                                                        : '${nearest.eta} min',
-                                                    nearest == null
-                                                        ? 'Live availability'
-                                                        : 'Nearest · Demo',
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
                                   const SizedBox(height: 10),
                                   DashboardMapCard(
                                     height: dimensions.mapHeight,
@@ -221,8 +233,9 @@ class HomeScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(height: Mechi.gap),
                                   IntrinsicHeight(
+                                    key: const ValueKey('quick-actions'),
                                     child: Row(
-                                      spacing: 6,
+                                      spacing: DashboardActionCard.spacing,
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
@@ -474,7 +487,10 @@ class GarageScreen extends ConsumerWidget {
           ),
         ],
         if (result?.isLoading == true && result?.value == null)
-          const InformationNotice('Loading your vehicles…')
+          const ContentSkeleton(
+            label: 'Loading your vehicles…',
+            layout: SkeletonLayout.list,
+          )
         else if (garage.vehicles.isEmpty && result?.hasError != true)
           const InformationNotice(
             'No vehicles registered. Add a vehicle to get started.',

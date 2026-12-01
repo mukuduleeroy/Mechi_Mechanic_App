@@ -8,6 +8,8 @@ import 'vehicle_image.dart';
 class DashboardMetric extends StatelessWidget {
   const DashboardMetric(this.icon, this.value, this.label, {super.key});
 
+  static const contentPadding = EdgeInsets.all(14);
+
   final IconData icon;
   final String value;
   final String label;
@@ -16,7 +18,7 @@ class DashboardMetric extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     width: double.infinity,
     child: Panel(
-      padding: const EdgeInsets.all(14),
+      padding: contentPadding,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,46 +48,54 @@ class DashboardActionCard extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback action;
+  static const spacing = Mechi.gap;
+
   @override
-  Widget build(BuildContext context) => Material(
-    color: primary ? Mechi.navy : Mechi.white,
-    borderRadius: BorderRadius.circular(Mechi.radius),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(Mechi.radius),
-      onTap: action,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: height),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: primary
-                    ? Mechi.white.withValues(alpha: .20)
-                    : Mechi.pale,
-                child: Icon(
-                  icon,
-                  size: 17,
-                  color: primary ? Mechi.white : Mechi.ink,
+  Widget build(BuildContext context) {
+    final foreground = primary ? Mechi.white : Mechi.ink;
+    final typography = Theme.of(context).textTheme;
+    const corners = BorderRadius.all(Radius.circular(Mechi.radius));
+    return Material(
+      color: primary ? Mechi.navy : Mechi.white,
+      borderRadius: corners,
+      child: InkWell(
+        borderRadius: corners,
+        onTap: action,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Mechi.gap / 2,
+              vertical: Mechi.gap,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: primary
+                      ? Mechi.white.withValues(alpha: .16)
+                      : Mechi.canvas,
+                  child: Icon(icon, size: 19, color: foreground),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: primary ? Mechi.white : Mechi.ink,
-                  fontSize: 11,
+                const SizedBox(height: Mechi.gap),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: typography.bodySmall?.copyWith(
+                    color: foreground,
+                    fontWeight: typography.labelLarge?.fontWeight,
+                    height: 1.3125,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Live map preview with the dashboard's white gradient and primary action.
@@ -178,15 +188,13 @@ class VehicleHero extends StatelessWidget {
     required this.vehicle,
     required this.customer,
     required this.height,
-    required this.hasActiveJob,
-    required this.onNotifications,
+    required this.notifications,
   });
 
   final Vehicle? vehicle;
   final String customer;
   final double height;
-  final bool hasActiveJob;
-  final VoidCallback onNotifications;
+  final Widget notifications;
 
   @override
   Widget build(BuildContext context) {
@@ -237,38 +245,7 @@ class VehicleHero extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        IconButton.filled(
-                          tooltip: 'Notifications',
-                          style: IconButton.styleFrom(
-                            backgroundColor: Mechi.ink,
-                            foregroundColor: Mechi.white,
-                          ),
-                          icon: const Icon(LucideIcons.bell, size: 19),
-                          onPressed: onNotifications,
-                        ),
-                        if (hasActiveJob)
-                          const Positioned(
-                            top: 1,
-                            right: 1,
-                            child: IgnorePointer(
-                              child: CircleAvatar(
-                                radius: 9,
-                                backgroundColor: Mechi.error,
-                                child: Text(
-                                  '1',
-                                  style: TextStyle(
-                                    color: Mechi.white,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    notifications,
                   ],
                 ),
                 if (vehicle != null)

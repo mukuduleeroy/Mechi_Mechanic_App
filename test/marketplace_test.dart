@@ -25,6 +25,9 @@ class _PollProbeState extends State<_PollProbe>
 }
 
 class _Market implements MarketplaceRepository {
+  _Market({this.discovery = false});
+  final bool discovery;
+  bool matchFound = false;
   String status = 'SEARCHING';
   final calls = <String>[];
   @override
@@ -35,6 +38,7 @@ class _Market implements MarketplaceRepository {
       return [
             <String, dynamic>{
               'id': 'quote',
+              'mechanicId': 'mechanic',
               'status': 'PENDING',
               'currency': 'USD',
               'totalMinor': '1100',
@@ -52,7 +56,24 @@ class _Market implements MarketplaceRepository {
           ]
           as T;
     }
-    return <String, dynamic>{'status': status} as T;
+    return <String, dynamic>{
+          'status': status,
+          if (discovery)
+            'discovery': {
+              'origin': {'latitude': -17.829, 'longitude': 31.079},
+              'mechanics': [
+            if (matchFound)
+                  {
+                    'mechanicId': 'mechanic',
+                    'displayName': 'Approved mechanic',
+                    'distanceMetres': 1200,
+                    'latitude': -17.83,
+                    'longitude': 31.08,
+                  },
+              ],
+            },
+        }
+        as T;
   }
 
   @override
@@ -67,6 +88,14 @@ class _Market implements MarketplaceRepository {
 }
 
 void main() {
+  test('a fixed call-out fee uses exact cents and rejects zero amounts', () {
+    expect(fixedCalloutMinor('5.10'), '510');
+    expect(fixedCalloutMinor('25'), '2500');
+    expect(fixedCalloutMinor('0.01'), '1');
+    expect(fixedCalloutMinor('0'), isNull);
+    expect(fixedCalloutMinor('5.001'), isNull);
+  });
+
   test('resubmission retains the key only for the same logical payload', () {
     final submission = SubmissionKey();
     final first = submission.forPayload({'id': 'fixture'});
@@ -115,7 +144,7 @@ void main() {
     'request renders persisted searching, offer detail and terminal outcome',
     (tester) async {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      final market = _Market();
+      final market = _Market(discovery: true);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [marketplaceProvider.overrideWithValue(market)],
@@ -123,11 +152,20 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Nearby mechanics'), findsOneWidget);
       expect(find.text('Searching for mechanics'), findsOneWidget);
+      market.matchFound = true;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Approved mechanic'), findsOneWidget);
+      expect(find.text('Awaiting quote'), findsOneWidget);
       market.status = 'OFFERS_RECEIVED';
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Approved mechanic'));
+      await tester.tap(find.text('View quotation'));
       await tester.pumpAndSettle();
       expect(find.text('Diagnostic'), findsOneWidget);
       await tester.tap(find.text('Accept quotation'));

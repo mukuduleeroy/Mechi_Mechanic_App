@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('mechi/job_actions');
 
+Future<bool> ringForCallout() => _open('ringCallout', '');
+
 Future<bool> openJobDirections(Uri destination) =>
     _open('directions', destination.toString());
 

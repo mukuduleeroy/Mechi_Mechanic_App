@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -22,13 +23,14 @@ class MechanicProfile {
       status = json['verificationStatus'] as String,
       reason = json['reason'] as String?,
       availability = json['availability'] as String,
+      autoAvailable = json['autoAvailable'] as bool? ?? false,
       editable = json['editable'] as bool,
       requirements = json['requirements'] as Json;
 
   final String displayName, status, availability;
   final String? bio, reason;
   final int? experienceYears;
-  final bool editable;
+  final bool editable, autoAvailable;
   final Json requirements;
   bool get approved => status == 'APPROVED';
 }
@@ -111,6 +113,38 @@ class NativeMechanicDevice implements MechanicDevice {
         timeLimit: Duration(seconds: 10),
       ),
     );
+    return _locationPayload(point);
+  }
+
+  Future<Stream<Json>?> backgroundPositions(Duration interval) async {
+    if (kIsWeb ||
+        await Geolocator.checkPermission() != LocationPermission.always) {
+      return null;
+    }
+    final settings = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => AppleSettings(
+        accuracy: LocationAccuracy.high,
+        pauseLocationUpdatesAutomatically: false,
+        showBackgroundLocationIndicator: true,
+        allowBackgroundLocationUpdates: true,
+      ),
+      TargetPlatform.android => AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        intervalDuration: interval,
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'Mechi availability',
+          notificationText: 'Sharing your location for nearby call-outs.',
+        ),
+      ),
+      _ => null,
+    };
+    if (settings == null) return null;
+    return Geolocator.getPositionStream(
+      locationSettings: settings,
+    ).map(_locationPayload);
+  }
+
+  static Json _locationPayload(Position point) {
     return {
       'latitude': point.latitude,
       'longitude': point.longitude,
@@ -190,8 +224,12 @@ class MechanicRepository {
     },
   );
 
-  Future<Json> availability(String value) =>
-      request<Json>('PATCH', 'availability', body: {'status': value});
+  Future<Json> availability(String value, {bool temporary = false}) =>
+      request<Json>(
+        'PATCH',
+        'availability',
+        body: {'status': value, if (temporary) 'temporary': true},
+      );
 }
 
 final mechanicRepositoryProvider = Provider.autoDispose((ref) {

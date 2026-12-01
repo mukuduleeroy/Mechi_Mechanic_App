@@ -500,7 +500,12 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       button('Retry', controller.retry);
       button('Sign out', controller.signOut, secondary: true);
     } else {
-      actions.add(const InformationNotice('Connecting to Mechi…'));
+      actions.add(
+        const ContentSkeleton(
+          label: 'Connecting to Mechi…',
+          layout: SkeletonLayout.form,
+        ),
+      );
     }
 
     return Screen(

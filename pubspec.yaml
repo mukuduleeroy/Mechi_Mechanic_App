@@ -34,6 +34,7 @@ flutter:
     - assets/vehicles/
     - assets/branding/
     - assets/icons/
+    - assets/audio/callout_ring.wav
   fonts:
     - family: Lucide
       fonts:

@@ -62,6 +62,14 @@ class SubmissionKey {
   }
 }
 
+String? fixedCalloutMinor(String value) {
+  final match = RegExp(r'^(\d{1,7})(?:\.(\d{1,2}))?$').firstMatch(value);
+  if (match == null) return null;
+  final minor =
+      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return minor > 0 ? minor.toString() : null;
+}
+
 const openRequestStatuses = {'SEARCHING', 'OFFERS_RECEIVED'};
 
 String marketplaceError(Object error) {

@@ -1,18 +1,23 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/design_system/design_system.dart';
 import '../account/backend.dart';
 import '../account/session.dart';
+import '../account/push_registration.dart';
 import '../garage/dashboard_components.dart';
 import '../garage/profile_components.dart';
 import 'mechanic_data.dart';
 import '../job_execution/job_notifications.dart';
 import '../marketplace/mechanic_marketplace.dart';
 import '../marketplace/assignment_screens.dart';
+import '../marketplace/marketplace_data.dart';
 
 enum _Page {
   home,
@@ -25,6 +30,7 @@ enum _Page {
   areas,
   submit,
   jobs,
+  requests,
   earnings,
 }
 
@@ -38,10 +44,14 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     with WidgetsBindingObserver {
   _Page page = _Page.home;
   Timer? foreground;
+  StreamSubscription<Json>? background;
   MechanicRepository? operationalRepository;
+  Future<void>? pauseWrite;
+  bool automaticAttempted = false;
   bool busy = false, sampling = false, foregroundVisible = true;
   int operation = 0;
-  String? notice, notificationJob;
+  String? notice, notificationJob, waitingCallout;
+  bool requestedAlwaysOnIos = false;
 
   @override
   void initState() {
@@ -62,20 +72,24 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       foregroundVisible = true;
+      automaticAttempted = false;
       if (mounted) _refresh();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       foregroundVisible = false;
+      if (background != null && state != AppLifecycleState.detached) return;
       _stop();
       final repository = operationalRepository;
-      if (repository != null) unawaited(_offlineInBackground(repository));
+      if (repository != null) {
+        pauseWrite = _offlineInBackground(repository);
+      }
     }
   }
 
   Future<void> _offlineInBackground(MechanicRepository repository) async {
     try {
-      await repository.availability('OFFLINE');
+      await repository.availability('OFFLINE', temporary: true);
     } catch (_) {
       // The backend expires the effective availability when the last point ages.
     }
@@ -85,6 +99,8 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     operation++;
     foreground?.cancel();
     foreground = null;
+    unawaited(background?.cancel());
+    background = null;
   }
 
   void _refresh() {
@@ -92,11 +108,22 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     if (owner != null) ref.invalidate(mechanicDataProvider(owner));
   }
 
-  void _open(_Page next) => setState(() {
-    page = next;
-    notice = null;
-    notificationJob = null;
-  });
+  void _waitForCallout(String requestId) {
+    setState(() {
+      waitingCallout = requestId;
+      notice =
+          'Call-out accepted. Waiting for the customer to confirm the fee.';
+    });
+  }
+
+  void _open(_Page next) {
+    setState(() {
+      page = next;
+      notice = null;
+      notificationJob = null;
+    });
+    if (next == _Page.home) _refresh();
+  }
 
   String _error(Object error) =>
       error is MechanicFailure ? error.message : ApiFailure.of(error).message;
@@ -117,9 +144,15 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     }
   }
 
-  Future<void> _setStatus(MechanicData data, String status) async {
+  Future<void> _setStatus(
+    MechanicData data,
+    String status, {
+    bool automatic = false,
+  }) async {
     final repository = ref.read(mechanicRepositoryProvider);
     _stop();
+    await pauseWrite;
+    if (!mounted) return;
     if (status == 'OFFLINE') {
       await repository.availability(status);
       operationalRepository = null;
@@ -132,54 +165,96 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     final generation = operation;
     final position = await device.position(requestPermission: true);
     if (!mounted || !foregroundVisible || operation != generation) return;
-    await repository.request<Json>('PUT', 'location', body: position);
-    if (!mounted || !foregroundVisible || operation != generation) return;
-    // Hold the repository before the network call because a lost response can
-    // leave the server available even if the client could not confirm it.
+    // A location update can make the mechanic dispatchable automatically.
     operationalRepository = repository;
-    final result = await repository.availability(status);
+    await repository.request<Json>('PUT', 'location', body: position);
+    if (!mounted || !foregroundVisible) {
+      await _offlineInBackground(repository);
+      return;
+    }
+    if (operation != generation) return;
+    final result = automatic
+        ? await repository.request<Json>('GET', 'availability')
+        : await repository.availability(status);
     if (!mounted || !foregroundVisible || operation != generation) {
       await _offlineInBackground(repository);
       return;
     }
-    if (result['status'] != 'AVAILABLE') {
+    if (automatic && result['autoAvailable'] == false) return;
+    if (!automatic && result['status'] != 'AVAILABLE') {
       throw const MechanicFailure('The server could not confirm availability.');
     }
     final maxAge = data.profile.requirements['locationMaxAgeSeconds'] as int;
-    foreground = Timer.periodic(Duration(seconds: max(5, maxAge ~/ 3)), (
-      _,
-    ) async {
-      if (!mounted ||
-          !foregroundVisible ||
-          sampling ||
-          operation != generation) {
-        return;
+    final interval = Duration(seconds: max(5, maxAge ~/ 3));
+    DateTime? lastSample = DateTime.tryParse(
+      position['observedAt'] as String? ?? '',
+    );
+    bool current() =>
+        mounted &&
+        operation == generation &&
+        (foregroundVisible || background != null);
+
+    Future<void> stopSharing() async {
+      if (!current()) return;
+      _stop();
+      pauseWrite = _offlineInBackground(repository);
+      await pauseWrite;
+      if (mounted) {
+        setState(
+          () =>
+              notice = 'Location updates stopped. Checking your availability.',
+        );
+        if (foregroundVisible) _refresh();
       }
+    }
+
+    Future<void> publish(Future<Json> Function() read) async {
+      if (!current() || sampling) return;
       sampling = true;
       try {
-        final sample = await device.position(requestPermission: false);
-        if (!mounted || !foregroundVisible || operation != generation) return;
-        await repository.request<Json>('PUT', 'location', body: sample);
-        if (!mounted || !foregroundVisible || operation != generation) return;
+        final point = await read();
+        if (!current()) return;
+        final observedAt = DateTime.tryParse(
+          point['observedAt'] as String? ?? '',
+        );
+        final previous = lastSample;
+        if (background != null &&
+            observedAt != null &&
+            previous != null &&
+            observedAt.difference(previous) < interval) {
+          return;
+        }
+        await repository.request<Json>('PUT', 'location', body: point);
+        lastSample = observedAt;
+        if (!current()) return;
         final effective = await repository.request<Json>('GET', 'availability');
-        if (effective['status'] != 'AVAILABLE') {
+        if (current() && effective['autoAvailable'] == false) {
           _stop();
-          await repository.availability('OFFLINE');
           operationalRepository = null;
         }
+        if (mounted && foregroundVisible) _refresh();
       } catch (_) {
-        _stop();
-        await _offlineInBackground(repository);
-        if (mounted) {
-          setState(
-            () => notice =
-                'Location updates stopped. Checking your availability.',
-          );
-        }
+        await stopSharing();
       } finally {
         sampling = false;
-        if (mounted) _refresh();
       }
+    }
+
+    if (device is NativeMechanicDevice &&
+        ref.read(pushRegistrationProvider).enabled) {
+      final positions = await device.backgroundPositions(interval);
+      if (!current()) return;
+      if (positions != null) {
+        background = positions.listen(
+          (point) => unawaited(publish(() async => point)),
+          onError: (Object _) => unawaited(stopSharing()),
+          onDone: () => unawaited(stopSharing()),
+        );
+        return;
+      }
+    }
+    foreground = Timer.periodic(interval, (_) {
+      unawaited(publish(() => device.position(requestPermission: false)));
     });
   }
 
@@ -191,7 +266,7 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
       try {
         await (repository ??
                 ref.read<MechanicRepository>(mechanicRepositoryProvider))
-            .availability('OFFLINE');
+            .availability('OFFLINE', temporary: true);
         operationalRepository = null;
       } catch (_) {
         if (!mounted) return;
@@ -236,11 +311,29 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
         ? null
         : result.value;
     final profile = data?.profile;
+    if (data != null &&
+        data.profile.approved &&
+        data.profile.autoAvailable &&
+        foregroundVisible &&
+        foreground == null &&
+        background == null &&
+        !busy &&
+        !automaticAttempted) {
+      automaticAttempted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            foregroundVisible &&
+            !busy &&
+            ref.read(sessionProvider).account?.id == owner) {
+          unawaited(_run(() => _setStatus(data, 'AVAILABLE', automatic: true)));
+        }
+      });
+    }
     final pageAllowed =
         profile?.approved == true ||
-        (page != _Page.jobs && page != _Page.earnings);
+        (!const {_Page.jobs, _Page.requests, _Page.earnings}.contains(page));
     final currentPage = pageAllowed ? page : _Page.home;
-    return Screen(
+    final workspace = Screen(
       title: switch (currentPage) {
         _Page.home =>
           profile?.approved == true
@@ -254,7 +347,8 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
         _Page.services => 'Supported services',
         _Page.areas => 'Operating areas',
         _Page.submit => 'Review application',
-        _Page.jobs => 'Jobs',
+        _Page.jobs => notificationJob == null ? 'Jobs' : 'Active request',
+        _Page.requests => 'Breakdown requests',
         _Page.earnings => 'Earnings',
       },
       onBack: currentPage == _Page.home || busy
@@ -273,7 +367,7 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
                 child: DashboardNavigation.mechanic(
                   availableWidth: constraints.maxWidth,
                   selectedIndex: switch (currentPage) {
-                    _Page.jobs => 1,
+                    _Page.jobs || _Page.requests => 1,
                     _Page.earnings => 2,
                     _Page.profile => 3,
                     _ => 0,
@@ -289,7 +383,10 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
       children: [
         if (notice != null) InformationNotice(notice!),
         if (result.isLoading && data == null)
-          const InformationNotice('Loading your mechanic account…'),
+          const ContentSkeleton(
+            label: 'Loading your mechanic account…',
+            layout: SkeletonLayout.dashboard,
+          ),
         if (result.hasError)
           InformationNotice(
             data == null
@@ -298,7 +395,8 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
           ),
         if (result.hasError) ActionButton('Retry', _refresh),
         if (data != null) ..._content(currentPage, data, repository, session),
-        if (currentPage == _Page.home || currentPage == _Page.profile) ...[
+        if (currentPage == _Page.profile ||
+            (currentPage == _Page.home && profile?.approved != true)) ...[
           Panel.grouped(
             child: Column(
               children: [
@@ -318,6 +416,31 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
         ],
       ],
     );
+    return Stack(
+      children: [
+        workspace,
+        if (profile?.approved == true)
+          MechanicInvitations(
+            key: ValueKey(('callout-alert', owner)),
+            alertOnly: true,
+            onCalloutAccepted: _waitForCallout,
+            waitingRequest: waitingCallout,
+            onWaitingEnded: () => setState(() {
+              waitingCallout = null;
+              if (notice ==
+                  'Call-out accepted. Waiting for the customer to confirm the fee.') {
+                notice = null;
+              }
+            }),
+            onAssigned: (id) => setState(() {
+              waitingCallout = null;
+              notice = null;
+              notificationJob = id;
+              page = _Page.jobs;
+            }),
+          ),
+      ],
+    );
   }
 
   List<Widget> _content(
@@ -330,90 +453,228 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
     switch (current) {
       case _Page.home:
         if (profile.approved) {
+          final available = profile.availability == 'AVAILABLE';
+          final availabilityEnabled = profile.autoAvailable || available;
+          final assigned = const {
+            'RESERVED',
+            'BUSY',
+          }.contains(profile.availability);
+          final type = Theme.of(context).textTheme;
+          final fixed = mechanicFixedCalloutPrice(ref);
           return [
-            ProfileHeader(
-              name: 'Hello, ${profile.displayName}',
-              subtitle: 'Approved mechanic',
-            ),
-            DashboardMetric(
-              LucideIcons.shieldCheck,
-              profile.availability == 'AVAILABLE' ? 'Available' : 'Offline',
-              'Availability',
-            ),
-            ActionButton(
-              profile.availability == 'AVAILABLE'
-                  ? 'Go offline'
-                  : 'Go available',
-              busy
-                  ? null
-                  : () => _run(
-                      () => _setStatus(
-                        data,
-                        profile.availability == 'AVAILABLE'
-                            ? 'OFFLINE'
-                            : 'AVAILABLE',
-                      ),
+            Row(
+              children: [
+                const MechiLogo(height: Mechi.controlHeight, symbolOnly: true),
+                const SizedBox(width: Mechi.gap),
+                Expanded(
+                  child: Text(
+                    'Hello, ${profile.displayName}',
+                    style: type.headlineMedium,
+                  ),
+                ),
+                ConnectedNotificationBell(
+                  key: ValueKey(session.account?.id),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => JobNotifications(
+                      openJob: (id) {
+                        if (!mounted) return;
+                        setState(() {
+                          notificationJob = id;
+                          page = _Page.jobs;
+                          notice = null;
+                        });
+                      },
                     ),
+                  ),
+                ),
+              ],
             ),
-            Panel.grouped(
+            Panel(
+              color: Mechi.navy,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Mechi.pageItemGap,
                 children: [
-                  InfoRow(
-                    'Approved services',
-                    '${data.services.where((row) => row['approvalStatus'] == 'APPROVED' && (row['category'] as Json)['active'] == true).length}',
+                  Wrap(
+                    spacing: Mechi.gap,
+                    runSpacing: Mechi.gap,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        assigned
+                            ? 'You have an assignment'
+                            : (available ? 'You’re online' : 'You’re offline'),
+                        style: type.titleLarge?.copyWith(color: Mechi.white),
+                      ),
+                      ChipLabel(
+                        assigned
+                            ? 'On a job'
+                            : (available ? 'Available' : 'Offline'),
+                      ),
+                    ],
                   ),
-                  InfoRow(
-                    'Active operating areas',
-                    '${data.areas.where((row) => row['active'] == true && row['selected'] == true).length}',
+                  Text(
+                    assigned
+                        ? 'Open Jobs to see your assignment.'
+                        : (available
+                              ? 'Nearby drivers can send you assistance requests.'
+                              : (availabilityEnabled
+                                    ? 'Availability resumes when a current location is shared in your operating area.'
+                                    : 'Go available to receive nearby requests.')),
+                    style: type.bodyMedium?.copyWith(color: Mechi.white),
                   ),
+                  ActionButton(
+                    assigned
+                        ? 'Open jobs'
+                        : (availabilityEnabled ? 'Go offline' : 'Go available'),
+                    busy
+                        ? null
+                        : assigned
+                        ? () => _open(_Page.jobs)
+                        : () => _run(
+                            () => _setStatus(
+                              data,
+                              availabilityEnabled ? 'OFFLINE' : 'AVAILABLE',
+                            ),
+                          ),
+                    secondary: true,
+                  ),
+                  if (ref.watch(pushRegistrationProvider).enabled)
+                    ActionButton(
+                      'Enable background call-outs',
+                      busy
+                          ? null
+                          : () => _run(() async {
+                              final registered = await ref
+                                  .read(pushRegistrationProvider)
+                                  .register();
+                              if (!registered) {
+                                throw const MechanicFailure(
+                                  'Allow Mechi notifications in device settings to hear call-outs.',
+                                );
+                              }
+                              if (!mounted) return;
+                              if (await Geolocator.checkPermission() !=
+                                  LocationPermission.always) {
+                                if (!mounted) return;
+                                setState(
+                                  () => notice =
+                                      'Set Location to Always in device settings to receive nearby call-outs while Mechi is closed.',
+                                );
+                                if (defaultTargetPlatform ==
+                                        TargetPlatform.iOS &&
+                                    !requestedAlwaysOnIos) {
+                                  requestedAlwaysOnIos =
+                                      await const MethodChannel(
+                                        'mechi/job_actions',
+                                      ).invokeMethod<bool>(
+                                        'requestBackgroundLocation',
+                                      ) ??
+                                      false;
+                                  if (requestedAlwaysOnIos) return;
+                                }
+                                if (!await Geolocator.openAppSettings()) {
+                                  throw const MechanicFailure(
+                                    'Open device settings and allow background location for Mechi.',
+                                  );
+                                }
+                              } else if (availabilityEnabled &&
+                                  !assigned &&
+                                  mounted) {
+                                await _setStatus(
+                                  data,
+                                  'AVAILABLE',
+                                  automatic: true,
+                                );
+                              }
+                            }),
+                      secondary: true,
+                    ),
+                  if (availabilityEnabled &&
+                      !available &&
+                      !assigned &&
+                      foreground == null &&
+                      background == null)
+                    ActionButton(
+                      'Retry location',
+                      busy
+                          ? null
+                          : () => _run(
+                              () => _setStatus(
+                                data,
+                                'AVAILABLE',
+                                automatic: true,
+                              ),
+                            ),
+                      secondary: true,
+                    ),
                 ],
               ),
             ),
             const SectionTitle('Quick actions'),
-            Panel.grouped(
-              child: Column(
-                children: [
-                  SettingsRow(
-                    title: 'Notifications',
-                    icon: LucideIcons.bell,
-                    onTap: () => showModalBottomSheet<void>(
-                      context: context,
-                      builder: (_) => JobNotifications(
-                        openJob: (id) {
-                          if (!mounted) return;
-                          setState(() {
-                            notificationJob = id;
-                            page = _Page.jobs;
-                            notice = null;
-                          });
-                        },
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final height = DashboardDimensions(
+                  bounds,
+                  EdgeInsets.zero,
+                ).quickHeight;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: DashboardActionCard(
+                        'Breakdown requests',
+                        LucideIcons.wrench,
+                        () => _open(_Page.requests),
+                        height: height,
+                        primary: true,
                       ),
                     ),
+                    const SizedBox(width: Mechi.gap),
+                    Expanded(
+                      child: DashboardActionCard(
+                        'Bookings',
+                        LucideIcons.history,
+                        () => _open(_Page.jobs),
+                        height: height,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SectionTitle('Assistance pricing'),
+            Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Mechi.gap,
+                children: [
+                  ChipLabel(fixed == null ? 'Distance rate' : 'Fixed fee'),
+                  Text(
+                    fixed == null
+                        ? 'USD 5.00 / 500 m'
+                        : minorLabel('USD', fixed, 2),
+                    style: type.headlineMedium,
                   ),
                   SettingsRow(
-                    title: 'Professional profile',
-                    icon: LucideIcons.user,
-                    onTap: () => _open(_Page.profile),
-                  ),
-                  SettingsRow(
-                    title: 'Supported services',
-                    icon: LucideIcons.wrench,
-                    onTap: () => _open(_Page.services),
-                  ),
-                  SettingsRow(
-                    title: 'Operating areas',
-                    icon: LucideIcons.mapPin,
-                    onTap: () => _open(_Page.areas),
+                    title: 'Manage pricing',
+                    icon: LucideIcons.banknote,
+                    onTap: () async {
+                      await openMechanicCalloutPricing(context);
+                      if (mounted) setState(() {});
+                    },
                   ),
                 ],
               ),
             ),
-            const SectionTitle('Incoming requests'),
-            MechanicInvitations(key: ValueKey(session.account?.id)),
-            const SectionTitle('Completed jobs'),
-            const InformationNotice('Completed jobs are unavailable.'),
-            const SectionTitle('Earnings'),
-            const InformationNotice('Earnings are unavailable.'),
+            const SectionTitle('Recent activity'),
+            Panel.grouped(
+              child: SettingsRow(
+                title: 'Jobs and appointments',
+                icon: LucideIcons.history,
+                onTap: () => _open(_Page.jobs),
+              ),
+            ),
           ];
         }
         return [
@@ -640,6 +901,13 @@ class _MechanicScreenState extends ConsumerState<MechanicScreen>
                     );
                     if (mounted) _open(_Page.home);
                   }),
+          ),
+        ];
+      case _Page.requests:
+        return [
+          MechanicInvitations(
+            key: ValueKey(session.account?.id),
+            onCalloutAccepted: _waitForCallout,
           ),
         ];
       case _Page.jobs:

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -6,6 +8,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../firebase_options.dart';
 
 final apiProvider = Provider<MechiApi?>((ref) => null);
 
@@ -54,20 +58,49 @@ class BackendConfiguration {
     }
     final uri = Uri.tryParse(baseUrl);
     const localHosts = {'127.0.0.1', 'localhost', '10.0.2.2', '::1'};
+    final iosLoopbackStaging =
+        kDebugMode &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        environment == 'staging' &&
+        uri?.scheme == 'http' &&
+        uri?.host == '127.0.0.1' &&
+        uri?.port == 3001;
     if (uri == null ||
         !uri.hasAuthority ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
         uri.hasFragment ||
         uri.path.replaceFirst(RegExp(r'/$'), '') != '/api/v1' ||
-        (uri.scheme != 'https' &&
-            !(local &&
-                localHosts.contains(uri.host) &&
-                uri.scheme == 'http')) ||
-        (!local && localHosts.contains(uri.host))) {
+        (!iosLoopbackStaging &&
+            ((uri.scheme != 'https' &&
+                    !(local &&
+                        localHosts.contains(uri.host) &&
+                        uri.scheme == 'http')) ||
+                (!local && localHosts.contains(uri.host))))) {
       throw StateError('Invalid Mechi API configuration');
     }
     final emulator = emulatorHost.isNotEmpty;
+    const stagingCertificate = String.fromEnvironment('MECHI_STAGING_CA_PEM');
+    if (stagingCertificate.isNotEmpty) {
+      // Load only the public certificate for a private iOS staging build.
+      final host = InternetAddress.tryParse(uri.host);
+      final bytes = host?.rawAddress;
+      if (environment != 'staging' ||
+          kIsWeb ||
+          defaultTargetPlatform != TargetPlatform.iOS ||
+          uri.scheme != 'https' ||
+          bytes == null ||
+          bytes.length != 4 ||
+          !(bytes[0] == 10 ||
+              (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+              (bytes[0] == 192 && bytes[1] == 168))) {
+        throw StateError('Private staging certificate requires an iOS LAN API');
+      }
+      SecurityContext.defaultContext.setTrustedCertificatesBytes(
+        base64Decode(stagingCertificate),
+      );
+    }
     if (emulator) {
       if (!local ||
           kReleaseMode ||
@@ -77,38 +110,36 @@ class BackendConfiguration {
           emulatorPort != (environment == 'test' ? 9199 : 9099)) {
         throw StateError('Invalid Auth emulator configuration');
       }
-    } else if (project.isEmpty ||
-        project.startsWith('demo-') ||
-        environment == 'test') {
-      throw StateError('A valid Firebase project is required');
+    } else if (environment == 'test') {
+      throw StateError('Tests require the Auth emulator');
     }
-    final platform = defaultTargetPlatform == TargetPlatform.iOS
-        ? 'ios'
-        : 'android';
-    final localAppSuffix = environment == 'test'
-        ? '4d6563686954657374'
-        : '4d65636869446576';
-    final appId = emulator
-        ? '1:123456789:$platform:$localAppSuffix'
-        : const String.fromEnvironment('MECHI_FIREBASE_APP_ID');
-    const apiKey = String.fromEnvironment('MECHI_FIREBASE_API_KEY');
-    const sender = String.fromEnvironment('MECHI_FIREBASE_SENDER');
-    if (!emulator &&
-        (!RegExp(r'^1:[0-9]+:(ios|android|web):[0-9a-f]+$').hasMatch(appId) ||
-            !RegExp(r'^A[A-Za-z0-9_-]{38}$').hasMatch(apiKey) ||
-            !RegExp(r'^[0-9]+$').hasMatch(sender))) {
-      throw StateError('Live Firebase app configuration is required');
+    final FirebaseApp app;
+    if (emulator) {
+      final platform = defaultTargetPlatform == TargetPlatform.iOS
+          ? 'ios'
+          : 'android';
+      final suffix = environment == 'test'
+          ? '4d6563686954657374'
+          : '4d65636869446576';
+      // Native Firebase configuration may already own the default app.
+      app = await Firebase.initializeApp(
+        name: project,
+        options: FirebaseOptions(
+          // Firebase Installations validates the key format before Auth can
+          // switch to its local emulator. This is a format-only dummy value.
+          apiKey: 'A${'0' * 38}',
+          appId: '1:123456789:$platform:$suffix',
+          messagingSenderId: '123456789',
+          projectId: project,
+        ),
+      );
+    } else {
+      final options = DefaultFirebaseOptions.currentPlatform;
+      if (project.isNotEmpty && project != options.projectId) {
+        throw StateError('Firebase project does not match this build');
+      }
+      app = await Firebase.initializeApp(options: options);
     }
-    final app = await Firebase.initializeApp(
-      options: FirebaseOptions(
-        // Firebase Installations validates the key format before Auth can
-        // switch to its local emulator. This is a format-only dummy value.
-        apiKey: emulator ? 'A${'0' * 38}' : apiKey,
-        appId: appId,
-        messagingSenderId: emulator ? '123456789' : sender,
-        projectId: project,
-      ),
-    );
     final auth = FirebaseAuth.instanceFor(app: app);
     if (emulator) {
       await auth.useAuthEmulator(
@@ -153,6 +184,15 @@ class ApiFailure implements Exception {
       return ApiFailure(null, error.code, null, switch (error.code) {
         'network-request-failed' =>
           'Cannot reach Firebase. Check your connection and retry.',
+        'invalid-credential' ||
+        'invalid-login-credentials' ||
+        'wrong-password' ||
+        'user-not-found' ||
+        'invalid-email' => 'The email or password is incorrect.',
+        'too-many-requests' =>
+          'Too many attempts. Wait a moment and try again.',
+        'operation-not-allowed' =>
+          'This sign-in method is currently unavailable.',
         'invalid-verification-code' => 'The verification code is invalid.',
         'weak-password' => 'Use a stronger password.',
         'email-already-in-use' =>
@@ -191,7 +231,7 @@ class MechiApi {
   final Dio dio;
   Future<String?>? _refreshing;
   String? _refreshUid;
-  static const _replayablePosts = {'auth/bootstrap'};
+  static const _replayablePosts = {'auth/bootstrap', 'auth/sync-identity'};
 
   Future<void> _authenticate(
     RequestOptions request,

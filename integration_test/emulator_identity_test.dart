@@ -78,6 +78,23 @@ void main() {
       await fixture.wait(tester, find.text('Sign in'));
 
       await fixture.enter(tester, 'Email', email);
+      await fixture.enter(tester, 'Password', 'wrong-fictional-password');
+      await fixture.tap(tester, 'Sign in');
+      await fixture.wait(
+        tester,
+        find.text('The email or password is incorrect.'),
+      );
+      await fixture.enter(tester, 'Password', fixture.fictionalPassword);
+      await fixture.tap(tester, 'Sign in');
+      await fixture.wait(tester, find.text('Enrol as Driver'));
+      expect(await api.auth.currentUser?.getIdToken(), isNotEmpty);
+      expect((await api.request<Json>('GET', 'auth/me'))['email'], email);
+      await container.read(sessionProvider.notifier).revoke();
+      await fixture.wait(tester, find.text('Sign in'));
+      expect(api.auth.currentUser, isNull);
+      expect(container.read(sessionProvider).account, isNull);
+
+      await fixture.enter(tester, 'Email', email);
       await fixture.enter(tester, 'Password', fixture.fictionalPassword);
       await tester.tap(find.byTooltip('Show password'));
       await tester.pumpAndSettle();

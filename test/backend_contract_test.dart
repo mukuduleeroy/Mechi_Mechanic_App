@@ -6,7 +6,10 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mechi/core/design_system/design_system.dart';
 import 'package:mechi/features/account/backend.dart';
+import 'package:mechi/features/account/connected_profile.dart';
 import 'package:mechi/features/account/driver_data.dart';
 import 'package:mechi/features/account/session.dart';
 
@@ -188,8 +191,14 @@ void main() {
         'https://api.example.invalid/api/v1',
         adapter: FakeAdapter((options) {
           requests.add(options.path);
+          expect(options.headers['Authorization'], 'Bearer initial-token');
           if (options.path == 'auth/me') return response(200, account);
+          if (options.path == 'auth/sync-identity') {
+            expect(options.method, 'POST');
+            return response(200, account);
+          }
           if (options.path == 'auth/select-role') return response(200, role);
+          if (options.path == 'auth/revoke-sessions') return response(200, {});
           return response(500, {});
         }),
       );
@@ -206,8 +215,9 @@ void main() {
         (await ready.future.timeout(const Duration(seconds: 2))).account?.id,
         'fixture-driver',
       );
-      expect(requests, ['auth/me', 'auth/select-role']);
-      await container.read(sessionProvider.notifier).signOut();
+      expect(requests, ['auth/me', 'auth/sync-identity', 'auth/select-role']);
+      await container.read(sessionProvider.notifier).revoke();
+      expect(requests.last, 'auth/revoke-sessions');
       await Future<void>.delayed(Duration.zero);
       final cleared = container.read(sessionProvider);
       expect(cleared.stage, SessionStage.signedOut);
@@ -216,6 +226,86 @@ void main() {
       await auth.changes.close();
     },
   );
+
+  testWidgets(
+    'Driver profile actions use shared padding and type at large text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final auth = FakeAuth(FakeIdentity('driver'));
+      addTearDown(auth.changes.close);
+      final api = MechiApi(
+        auth,
+        'https://api.example.invalid/api/v1',
+        adapter: FakeAdapter(
+          (options) => response(
+            200,
+            options.path == 'auth/select-role' ? role : account,
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiProvider.overrideWithValue(api),
+            driverDataProvider('fixture-driver').overrideWith(
+              (ref) async => DriverData(
+                DriverProfile.fromJson({
+                  'firstName': 'Test',
+                  'lastName': 'Driver',
+                }),
+                [],
+                [],
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: Mechi.theme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: const ConnectedProfile(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final sync = find.widgetWithText(FilledButton, 'Sync verified identity');
+      final signOut = find.widgetWithText(FilledButton, 'Sign out');
+      await tester.scrollUntilVisible(signOut, 150);
+      final syncBounds = tester.getRect(sync);
+      final signOutBounds = tester.getRect(signOut);
+      expect(signOutBounds.top - syncBounds.bottom, Mechi.pageItemGap);
+      expect(syncBounds.left, Mechi.pad * 2);
+      expect(signOutBounds.width, syncBounds.width);
+      for (final label in ['Sync verified identity', 'Sign out']) {
+        final context = tester.element(find.text(label));
+        final style = DefaultTextStyle.of(context).style;
+        final buttonType = Mechi.theme.textTheme.labelLarge!;
+        expect(style.fontFamily, buttonType.fontFamily);
+        expect(style.fontSize, buttonType.fontSize);
+        expect(style.fontWeight, buttonType.fontWeight);
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('invalid email credentials use one public message', () {
+    for (final code in [
+      'invalid-credential',
+      'wrong-password',
+      'user-not-found',
+    ]) {
+      final failure = ApiFailure.of(
+        FirebaseAuthException(code: code, message: 'Private provider detail'),
+      );
+      expect(failure.message, 'The email or password is incorrect.');
+    }
+  });
 
   test(
     'production rejects insecure API and Auth emulator before SDK initialization',

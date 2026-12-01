@@ -7,6 +7,64 @@ import '../account/backend.dart';
 import '../account/push_registration.dart';
 import '../marketplace/marketplace_data.dart';
 
+final _notificationRevision = NotifierProvider<_NotificationRevision, int>(
+  _NotificationRevision.new,
+);
+
+class _NotificationRevision extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void refresh() => state++;
+}
+
+class ConnectedNotificationBell extends ConsumerStatefulWidget {
+  const ConnectedNotificationBell({
+    super.key,
+    required this.onPressed,
+    this.filled = false,
+  });
+
+  final VoidCallback onPressed;
+  final bool filled;
+
+  @override
+  ConsumerState<ConnectedNotificationBell> createState() =>
+      _ConnectedNotificationBellState();
+}
+
+class _ConnectedNotificationBellState
+    extends ConsumerState<ConnectedNotificationBell>
+    with WidgetsBindingObserver, ForegroundPoll<ConnectedNotificationBell> {
+  int count = 0;
+
+  @override
+  Future<void> poll() async {
+    final result = await ref
+        .read(marketplaceProvider)
+        .get<Json>('notifications/unread-count');
+    final next = result['count'];
+    if (mounted && next is int && next >= 0 && count != next) {
+      setState(() => count = next);
+    }
+  }
+
+  @override
+  void pollError(Object error) {
+    // Retain the last confirmed count when the connection drops.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(_notificationRevision, (_, _) => refresh());
+    return NotificationBell(
+      onPressed: widget.onPressed,
+      filled: widget.filled,
+      unread: count,
+    );
+  }
+}
+
 class JobNotifications extends ConsumerStatefulWidget {
   const JobNotifications({super.key, this.openJob});
   final ValueChanged<String>? openJob;
@@ -55,7 +113,15 @@ class _JobNotificationsState extends ConsumerState<JobNotifications> {
           if (push.enabled)
             ActionButton('Enable push notifications', () async {
               try {
-                await push.register();
+                if (!await push.register()) {
+                  if (mounted) {
+                    setState(
+                      () => error =
+                          'Allow Mechi notifications in device settings.',
+                    );
+                  }
+                  return;
+                }
                 await load();
               } catch (_) {
                 if (mounted) {
@@ -63,9 +129,15 @@ class _JobNotificationsState extends ConsumerState<JobNotifications> {
                 }
               }
             }, secondary: true),
-          if (error != null) InformationNotice(error!),
+          if (error != null) ...[
+            InformationNotice(error!),
+            if (notices == null) ActionButton('Retry', load, secondary: true),
+          ],
           if (notices == null && error == null)
-            const InformationNotice('Loading notifications…'),
+            const ContentSkeleton(
+              label: 'Loading notifications…',
+              layout: SkeletonLayout.list,
+            ),
           if (notices?.isEmpty == true)
             const InformationNotice('You’re all caught up.'),
           for (final notice in notices ?? const <Json>[])
@@ -77,7 +149,9 @@ class _JobNotificationsState extends ConsumerState<JobNotifications> {
                 onTap: () async {
                   final router = GoRouter.of(context);
                   try {
+                    final revision = ref.read(_notificationRevision.notifier);
                     await store.post("notifications/${notice['id']}/read");
+                    revision.refresh();
                     if (context.mounted) {
                       Navigator.pop(context);
                       final id = notice['event']['jobId'] as String;

@@ -50,6 +50,12 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>When you are available as a mechanic, Mechi shares your location in the background to match nearby call-outs. Go offline to stop sharing.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Mechi uses your current location while you choose to be available as a mechanic.</string>
 	<key>LSRequiresIPhoneOS</key>

@@ -90,7 +90,10 @@ class _CatalogueSheetState extends State<_CatalogueSheet> {
               : 'Manufacturers',
         ),
         if (snapshot.connectionState != ConnectionState.done)
-          const InformationNotice('Loading catalogue…')
+          const ContentSkeleton(
+            label: 'Loading catalogue…',
+            layout: SkeletonLayout.list,
+          )
         else if (snapshot.hasError) ...[
           InformationNotice(ApiFailure.of(snapshot.error!).message),
           ActionButton('Retry', () => setState(() => entries = _load())),

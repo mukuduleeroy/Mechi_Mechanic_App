@@ -1,8 +1,13 @@
+import AVFoundation
+import CoreLocation
 import Flutter
 import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let locationPermission = CLLocationManager()
+  private var calloutPlayer: AVAudioPlayer?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -16,7 +21,31 @@ import UIKit
       return
     }
     let channel = FlutterMethodChannel(name: "mechi/job_actions", binaryMessenger: registrar.messenger())
-    channel.setMethodCallHandler { call, result in
+    let ringtone = registrar.lookupKey(forAsset: "assets/audio/callout_ring.wav")
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "requestBackgroundLocation" {
+        guard let manager = self?.locationPermission,
+              manager.authorizationStatus == .authorizedWhenInUse else {
+          result(false)
+          return
+        }
+        manager.requestAlwaysAuthorization()
+        result(true)
+        return
+      }
+      if call.method == "ringCallout" {
+        guard let self, let path = Bundle.main.path(forResource: ringtone, ofType: nil) else {
+          result(false)
+          return
+        }
+        do {
+          self.calloutPlayer = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+          result(self.calloutPlayer?.play() == true)
+        } catch {
+          result(false)
+        }
+        return
+      }
       guard let argument = call.arguments as? String else {
         result(false)
         return

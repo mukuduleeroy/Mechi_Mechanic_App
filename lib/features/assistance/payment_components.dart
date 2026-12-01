@@ -25,8 +25,10 @@ class PaymentMethodPicker extends StatelessWidget {
     super.key,
     required this.method,
     required this.onChanged,
+    this.simulatedOnly = false,
   });
 
+  final bool simulatedOnly;
   final PaymentMethod method;
   final ValueChanged<PaymentMethod>? onChanged;
 
@@ -57,7 +59,7 @@ class PaymentMethodPicker extends StatelessWidget {
               title: Text(option.label),
               controlAffinity: ListTileControlAffinity.trailing,
               subtitle: Text(
-                option == PaymentMethod.cash
+                option == PaymentMethod.cash && !simulatedOnly
                     ? 'Confirm after handing over cash'
                     : 'Demo payment',
               ),
@@ -76,9 +78,18 @@ class ServiceReceipt extends StatelessWidget {
     required this.mechanicName,
     required this.date,
     required this.printCount,
-  });
+  }) : rows = null;
 
-  final Job job;
+  const ServiceReceipt.simulated({
+    super.key,
+    required this.printCount,
+    required this.rows,
+  }) : job = null,
+       mechanicName = '',
+       date = '';
+
+  final List<Widget>? rows;
+  final Job? job;
   final String mechanicName;
   final String date;
   final int printCount;
@@ -126,20 +137,24 @@ class ServiceReceipt extends StatelessWidget {
                     const Text('DEMONSTRATION SERVICE RECEIPT'),
                     const SizedBox(height: 8),
                     const Divider(color: Mechi.line),
-                    InfoRow('Receipt', job.receiptId),
-                    InfoRow('Job', job.id),
-                    InfoRow('Date (Harare)', date),
-                    InfoRow('Mechanic', mechanicName),
-                    InfoRow('Vehicle', job.request.vehicle.name),
-                    InfoRow('Service', job.request.problem),
-                    const Divider(color: Mechi.line),
-                    InfoRow('Labour', usd(job.quote!.labour)),
-                    InfoRow('Parts', usd(job.quote!.parts)),
-                    InfoRow('Call-out', usd(job.quote!.callout)),
-                    const Divider(color: Mechi.line),
-                    InfoRow('TOTAL USD', usd(job.quote!.total), bold: true),
-                    InfoRow('Method', job.method!.label),
-                    const InfoRow('Status', 'DEMO PAID', bold: true),
+                    if (rows != null)
+                      ...rows!
+                    else if (job case final job?) ...[
+                      InfoRow('Receipt', job.receiptId),
+                      InfoRow('Job', job.id),
+                      InfoRow('Date (Harare)', date),
+                      InfoRow('Mechanic', mechanicName),
+                      InfoRow('Vehicle', job.request.vehicle.name),
+                      InfoRow('Service', job.request.problem),
+                      const Divider(color: Mechi.line),
+                      InfoRow('Labour', usd(job.quote!.labour)),
+                      InfoRow('Parts', usd(job.quote!.parts)),
+                      InfoRow('Call-out', usd(job.quote!.callout)),
+                      const Divider(color: Mechi.line),
+                      InfoRow('TOTAL USD', usd(job.quote!.total), bold: true),
+                      InfoRow('Method', job.method!.label),
+                      const InfoRow('Status', 'DEMO PAID', bold: true),
+                    ],
                     const SizedBox(height: 10),
                     ExcludeSemantics(
                       child: SizedBox(
@@ -209,7 +224,7 @@ class _PaymentResultDialogState extends State<PaymentResultDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!done)
-                const CircularProgressIndicator()
+                const ContentSkeleton(label: 'Processing payment')
               else
                 Icon(
                   paid ? LucideIcons.checkCircle2 : LucideIcons.alertCircle,

@@ -147,7 +147,7 @@ void main() {
       await tester.tap(find.text('Pay'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(ContentSkeleton), findsOneWidget);
       expect(find.text('Print receipt'), findsNothing);
       result.complete(true);
       await tester.pumpAndSettle();
