@@ -50,3 +50,18 @@ See [mobile Phase 07 integration](PHASE_07_JOB_INTEGRATION.md) and the backend r
 3. For auth UI, run `flutter analyze` and `flutter test`, and use `test/welcome_authentication_test.dart` for focused checks. The last full suite passed 52 tests after adding the five sign-up fields. Static analysis and the three focused tests also passed after the transparent-mark update.
 4. Use `integration_test/emulator_identity_test.dart` with the isolated test API and Auth Emulator for connected auth work. The iOS journey passed with the five-field signup, valid and invalid email sign-in, identity bootstrap and sync, session revocation, password reset and phone verification.
 5. Review fresh splash and form captures before claiming visual parity. Keep local preview checks separate from verification of live Firebase and backend behavior.
+
+### Local Firebase build files
+
+Before building from a fresh checkout, generate Firebase app configuration
+locally for your authorized Mechi project. The existing iOS bundle ID and
+Android application ID are both `com.mechi.mechi`.
+
+```sh
+flutterfire configure --project=mechi-app-fd87f --platforms=ios,android
+```
+
+Verify that `lib/firebase_options.dart`, `ios/Runner/GoogleService-Info.plist`
+and `android/app/google-services.json` are present. Restore them from private
+build configuration when running CI. Keep local environment files, Firebase
+Admin credentials and Apple signing keys outside version control.
