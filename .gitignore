@@ -46,3 +46,27 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local environment files and directories
+.env
+.env.*
+.envrc
+.envrc.*
+env/
+
+# Generated Firebase app configuration and local cloud credentials
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+**/mechi-firebase-admin*
+**/*service-account*.json
+**/*serviceAccount*.json
+**/*firebase-adminsdk*.json
+**/application_default_credentials.json
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
