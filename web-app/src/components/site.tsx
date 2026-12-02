@@ -32,14 +32,20 @@ const sections = [
   },
 ];
 
-export function Brand() {
+export function Brand({
+  className = "brand",
+  href = "/",
+}: {
+  className?: string;
+  href?: string;
+}) {
   return (
-    <Link href="/" aria-label="Mechi home" className="brand">
+    <Link href={href} aria-label="Mechi home" className={className}>
       <Image
         src="/images/logo.png"
         alt="Mechi"
         width={64}
-        height={62}
+        height={61}
         priority
       />
     </Link>

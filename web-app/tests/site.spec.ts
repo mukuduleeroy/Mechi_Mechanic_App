@@ -2,53 +2,62 @@ import { expect, test } from "@playwright/test";
 import { publicPages, services } from "../src/lib/content";
 import { workspacePages } from "../src/lib/workspace-pages";
 
-for (const width of [1920, 1440, 1280, 1024, 768, 430, 390, 360]) {
-  test(`homepage fits a ${width}px viewport`, async ({ page }) => {
+const sections = [
+  "Header",
+  "Hero",
+  "Our vision",
+  "Services",
+  "App showcase",
+  "Safety",
+  "Mechanics",
+  "Support",
+  "Footer",
+];
+
+for (const width of [1920, 1440, 1280, 1024, 768, 699, 430, 390, 360]) {
+  test(`homepage fits the supplied canvas at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      /Car trouble[\s\S]*Help on your terms/,
+    );
+    expect(
+      await page
+        .locator("[data-section]")
+        .evaluateAll((elements) =>
+          elements.map((item) => item.getAttribute("data-section")),
+        ),
+    ).toEqual(sections);
     await expect(
-      page.getByRole("heading", { name: "Help for the road ahead." }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "One app, many services" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("img", {
-        name: "Mechi Driver dashboard from the iPhone simulator",
-      }),
-    ).toBeVisible();
+      page
+        .locator("#services")
+        .getByText("Image placeholder:", { exact: false }),
+    ).toHaveCount(4);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);
-    const navigation =
-      width <= 820
-        ? page.locator(".mobile-menu summary")
-        : page.locator(".site-nav summary").filter({ hasText: "Services" });
-    await navigation.click();
-    const link =
-      width <= 820
-        ? page
-            .getByRole("navigation", { name: "Mobile navigation" })
-            .getByRole("link", { name: "Services", exact: true })
-        : page.getByRole("link", { name: "All services", exact: true }).first();
-    await expect(link).toBeVisible();
-    await link.click();
-    await expect(
-      page.getByRole("heading", { name: "Automotive services", exact: true }),
-    ).toBeVisible();
   });
 }
 
-test("carousel switches content by keyboard", async ({ page }) => {
+test("the official artwork and existing app routes remain accessible", async ({
+  page,
+}) => {
   await page.goto("/");
-  const next = page.getByRole("button", {
-    name: "Put your expertise to work.",
-  });
-  await next.focus();
-  await page.keyboard.press("Enter");
-  await expect(next).toHaveAttribute("aria-pressed", "true");
+  for (const region of ["header", "footer"]) {
+    await expect(
+      page.locator(region).getByRole("img", { name: "Mechi", exact: true }),
+    ).toBeVisible();
+  }
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    /icon\.png/,
+  );
+  await page.getByRole("link", { name: "Discover Mechi ↗" }).click();
+  await expect(page).toHaveURL(/#app-showcase$/);
+  await page.getByRole("link", { name: "Become a mechanic ↗" }).click();
+  await expect(page).toHaveURL(/\/register\?role=mechanic$/);
   await expect(
-    page.getByRole("heading", { name: "Put your expertise to work." }),
+    page.getByRole("heading", { name: "Create an account" }),
   ).toBeVisible();
 });
 
@@ -92,4 +101,54 @@ test("registration checks matching passwords before Firebase", async ({
   await expect(
     page.getByRole("alert").filter({ hasText: "Passwords must match." }),
   ).toHaveText("Passwords must match.");
+});
+
+test("section and headline geometry matches mechi-figma-reference.html", async ({
+  page,
+  context,
+}) => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(
+    __dirname + "/../../mechi-figma-reference.html",
+    "utf8",
+  );
+  const reference = await context.newPage();
+  for (const width of [1440, 1024, 390, 360]) {
+    for (const tab of [page, reference]) {
+      await tab.setViewportSize({ width, height: 900 });
+      await tab.goto("/");
+    }
+    await reference.setContent(
+      html.replace(/<link[^>]+fonts.googleapis.com[^>]+>/, "").replace(
+        "<style>",
+        `<style>
+      @font-face{font-family:Inter;src:url("/fonts/Inter.ttf");font-weight:100 900}
+      @font-face{font-family:"Irish Grover";src:url("/fonts/IrishGrover-Regular.ttf")}
+    `,
+      ),
+    );
+    for (const tab of [page, reference])
+      await tab.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const section of sections) {
+      const selector = `[data-section="${section}"]`;
+      const expected = await reference.locator(selector).boundingBox();
+      const actual = await page.locator(selector).boundingBox();
+      if (!expected || !actual)
+        throw new Error(`Missing ${section} at ${width}px`);
+      for (const key of ["x", "y", "width", "height"] as const) {
+        expect(
+          Math.abs(actual[key] - expected[key]),
+          `${width}px ${section} ${key}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    const hero = reference
+      .locator('[data-section="Hero"]')
+      .getByText("Car trouble.", { exact: false });
+    const expected = await hero.boundingBox();
+    const actual = await page.getByRole("heading", { level: 1 }).boundingBox();
+    expect(expected).not.toBeNull();
+    expect(actual).not.toBeNull();
+    expect(Math.abs(actual!.height - expected!.height)).toBeLessThanOrEqual(1);
+  }
 });

@@ -9,11 +9,19 @@ Use Node.js 24 LTS and npm. The public website also works without Firebase confi
 ```sh
 cd web-app
 npm ci
-cp .env.example .env.local
 npm run dev -- --port 3100
 ```
 
-Open [localhost:3100](http://localhost:3100). For connected workspaces, start the existing PostgreSQL and Redis development services, then run the existing Firebase Auth emulator and a web-specific local API process from the backend checkout. Use the development database and its existing migrations.
+Open [localhost:3100](http://localhost:3100). For local emulator sign-in, set these variables in your ignored `.env.local` file.
+
+```dotenv
+NEXT_PUBLIC_MECHI_API_URL=http://localhost:3101/api/v1
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-mechi-dev
+NEXT_PUBLIC_FIREBASE_API_KEY=<emulator-only-placeholder>
+NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_URL=http://localhost:9099
+```
+
+ For connected workspaces, start the existing PostgreSQL and Redis development services, then run the existing Firebase Auth emulator and a web-specific local API process from the backend checkout. Use the development database and its existing migrations.
 
 ```sh
 # Backend shell 1
@@ -55,7 +63,7 @@ The opt-in emulator test creates a synthetic verified email account, enrolls it 
 | `--motion` | 300 ms ease-out cubic, with reduced-motion support |
 | Page widths, responsive gutters, and menu shadow | Browser adaptations in the shared stylesheet |
 
-The web uses the original Mechi pitch logo and genuine Phase 04 and Phase 05 simulator dashboards. Both captures use fictional fixture identities. No private evidence screens are distributed. The homepage uses inDrive as a structural reference, and the supplied Mechi HTML mockup provided the original Unsplash asset references. [inDrive reference](https://indrive.com/en/) · [Unsplash License](https://unsplash.com/license)
+The homepage follows [mechi-figma-reference.html](../mechi-figma-reference.html), including the 1440 px desktop and 390 px mobile canvases, Irish Grover headlines, illustrative devices and image placeholders. The header and footer use the original Mechi pitch logo. The browser tab uses the official Mechi symbol. The homepage calls to action link to the existing web routes and showcase. Other public routes use the original photographs. [Unsplash License](https://unsplash.com/license)
 
 - `garage.jpg` · [Source](https://images.unsplash.com/photo-1486262715619-67b85e0b08d3)
 - `service.jpg` · [Source](https://images.unsplash.com/photo-1487754180451-c456f719a1fc)

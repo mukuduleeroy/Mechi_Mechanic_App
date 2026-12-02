@@ -14,9 +14,8 @@ try {
       reducedMotion: "reduce",
     });
     await page.goto("http://localhost:3100");
-    await page
-      .getByRole("heading", { name: "Help for the road ahead." })
-      .waitFor();
+    await page.getByRole("heading", { level: 1 }).waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await page.locator("img").evaluateAll(async (images) => {
       for (const image of images) image.loading = "eager";
       await Promise.all(images.map((image) => image.decode()));
