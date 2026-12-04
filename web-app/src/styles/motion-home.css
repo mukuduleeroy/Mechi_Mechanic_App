@@ -19,7 +19,7 @@
   --website-ease: cubic-bezier(0.2, 0.75, 0.2, 1);
   color: var(--website-black);
   background: white;
-  font-family: Inter, Arial, sans-serif;
+  font-family: var(--type-copy);
 }
 .motion-home h1,
 .motion-home h2,
@@ -96,9 +96,10 @@
   min-height: 48px;
   padding: 12px 22px;
   border-radius: 100px;
-  background: var(--website-black);
-  color: white;
-  font-weight: 700;
+  background: var(--cta-fill);
+  color: var(--cta-ink);
+  font-family: var(--type-copy);
+  font-weight: 400;
   font-size: 0.95rem;
   transition:
     transform var(--website-micro),
@@ -106,7 +107,7 @@
 }
 .motion-pill:hover {
   transform: translateY(-3px);
-  background: var(--website-navy);
+  background: var(--cta-hover);
 }
 .motion-pill.motion-light {
   background: white;
@@ -177,8 +178,8 @@
   text-underline-offset: 5px;
 }
 .motion-nav[data-scrolled="true"] .motion-nav-cta {
-  background: var(--website-black);
-  color: white;
+  background: var(--cta-fill);
+  color: var(--cta-ink);
 }
 .motion-menu {
   display: none;
@@ -348,8 +349,8 @@
   background: #ffffffbf;
 }
 .motion-tabs button[aria-pressed="true"] {
-  background: var(--website-black);
-  color: white;
+  background: var(--cta-fill);
+  color: var(--cta-ink);
 }
 .motion-screen-picker {
   display: flex;

@@ -198,17 +198,17 @@ test("linked public pages share the transparent branding, navigation and footer"
 test("desktop hero uses the approved Figma geometry and artwork", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1442, height: 900 });
   await page.goto("/");
   const measurements = {
-    "29:3": [68, 37, 105, 97],
-    "20:93": [520, 40, 680, 19],
+    "29:3": [70, 37, 105, 97],
+    "20:93": [520, 40, 680, 21],
     "20:99": [1144, 29, 250, 60],
     "20:95": [48, 128, 1346, 463],
-    "25:6": [679, 134, 761, 507],
-    "20:96": [613, 625, 870, 60],
+    "25:6": [681, 210, 761, 507],
+    "20:96": [610, 697, 870, 60],
     "20:97": [68, 560, 450, 58],
-    "20:98": [68, 620, 450, 35],
+    "20:98": [68, 620, 450, 37],
   };
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   for (const [id, expected] of Object.entries(measurements)) {
@@ -234,4 +234,15 @@ test("desktop hero uses the approved Figma geometry and artwork", async ({
   );
   expect(fontSize).toBeCloseTo(350, 2);
   await expect(page.locator("header")).toHaveCount(1);
+
+  for (const cta of [
+    page.getByRole("link", { name: "Download the App" }),
+    page.getByRole("link", { name: "Safety and verification" }),
+  ]) {
+    await expect(cta).toHaveCSS("background-color", "rgb(34, 35, 46)");
+    await expect(cta).toHaveCSS("color", "rgb(223, 225, 233)");
+    await expect(cta).toHaveCSS("font-family", /Joan/);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /Inter/);
+  await expect(page.getByText("Help on your terms.")).toHaveCSS("font-family", /Joan/);
 });

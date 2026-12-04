@@ -7,6 +7,12 @@
   font-display: swap;
 }
 @font-face {
+  font-family: Joan;
+  src: url("/fonts/Joan-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
   font-family: "IBM Plex Mono";
   src: url("/fonts/IBMPlexMono-Regular.ttf") format("truetype");
   font-display: swap;
@@ -23,6 +29,11 @@
   --paper: #faf7fb;
   --error: #b73646;
   --hero: #22232e;
+  --cta-fill: var(--hero);
+  --cta-ink: #dfe1e9;
+  --cta-hover: color-mix(in srgb, var(--cta-fill) 88%, var(--cta-ink));
+  --type-heading: Inter, system-ui, sans-serif;
+  --type-copy: Joan, Georgia, serif;
   --scrim: #9914141c;
   --gap: 8px;
   --item-gap: 12px;
@@ -43,7 +54,7 @@
   --color-mechi-navy: var(--navy);
   --color-mechi-canvas: var(--canvas);
   --color-mechi-ink: var(--ink);
-  --font-sans: Inter, system-ui, sans-serif;
+  --font-sans: var(--type-heading);
   --font-mono: "IBM Plex Mono", monospace;
   --radius-mechi: var(--radius);
 }
@@ -51,8 +62,11 @@
   body {
     background: var(--white);
     color: var(--ink);
-    font-family: Inter, system-ui, sans-serif;
+    font-family: var(--type-copy);
     line-height: 1.55;
+  }
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--type-heading);
   }
   a,
   button,
@@ -168,9 +182,10 @@
     gap: var(--gap);
     padding: 10px 20px;
     border-radius: var(--pill);
-    background: var(--navy);
-    color: white;
-    font-weight: 700;
+    background: var(--cta-fill);
+    color: var(--cta-ink);
+    font-family: var(--type-copy);
+    font-weight: 400;
     text-align: center;
     width: fit-content;
   }
@@ -178,8 +193,11 @@
     color: var(--ink);
     background: var(--white);
   }
-  .button:hover {
-    filter: brightness(0.93);
+  .button:hover:not(:disabled) {
+    background: var(--cta-hover);
+  }
+  .button.light:hover:not(:disabled) {
+    background: var(--pale);
   }
   .button:disabled {
     opacity: 0.56;

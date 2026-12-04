@@ -28,10 +28,7 @@ function MechanicRecruitment() {
             when you’re available. In the pilot, eligible mechanics can review
             nearby requests, submit offers and see assigned jobs.
           </p>
-          <Link
-            className="motion-pill motion-light"
-            href="/register?role=mechanic"
-          >
+          <Link className="motion-pill" href="/register?role=mechanic">
             Join as a mechanic <span aria-hidden="true">↗</span>
           </Link>
         </div>
