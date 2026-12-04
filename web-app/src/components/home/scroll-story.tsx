@@ -94,7 +94,6 @@ export function ScrollStory() {
     <section id="how" className="motion-story" ref={root}>
       <div className="motion-wrap motion-story-grid">
         <div className="motion-story-sticky">
-          <p className="motion-eyebrow">The marketplace journey</p>
           <h2>
             Help, on
             <br />
@@ -158,7 +157,7 @@ export function ScrollStory() {
               </text>
             </svg>
             <div className="motion-map-card" aria-live="polite">
-              <small>Illustrative journey · {active + 1} of 7</small>
+              <small>Illustrative journey</small>
               <strong>{steps[active].label}</strong>
             </div>
           </div>
@@ -190,9 +189,7 @@ export function ScrollStory() {
               data-story-step
               aria-current={active === index ? "step" : undefined}
             >
-              <b>
-                {String(index + 1).padStart(2, "0")} / {step.label}
-              </b>
+              <b>{step.label}</b>
               <h3>{step.title}</h3>
               <p>{step.body}</p>
             </li>
