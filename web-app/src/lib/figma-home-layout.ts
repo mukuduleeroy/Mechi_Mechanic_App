@@ -8,6 +8,10 @@ export type Layer = {
   logo?: boolean;
   href?: string;
   heading?: 1 | 2;
+  image?: { src: string; alt: string; eager?: boolean };
+  phone?: boolean;
+  links?: { label: string; href: string }[];
+  control?: "menu" | "faq";
 };
 
 const ink = "#1c1d22";
@@ -90,157 +94,69 @@ function photo(
     borderRadius: "24px",
     overflow: "hidden",
   });
-  t(e, "Image placeholder: " + n, 15, 15, w - 30, 13, false, white);
+  const src = photoAssets[n];
+  e.image = { src: "/images/" + src, alt: n, eager: n === "Automotive hero" };
   return e;
 }
 
-function phone(a: Layer, x: number, y: number, k: number, mechanic: boolean) {
-  const e = layer(a, x, y, 250 * k, 510 * k, {
-    background: "#121317",
-    borderRadius: 39 * k + "px",
-    overflow: "hidden",
-  });
-  const r = (
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    c: string,
-    rad: number,
-  ) =>
-    layer(e, x * k, y * k, w * k, h * k, {
-      background: c,
-      borderRadius: rad * k + "px",
-    });
-  const q = (
-    s: string,
-    x: number,
-    y: number,
-    w: number,
-    z: number,
-    b = false,
-    c = ink,
-  ) => t(e, s, x * k, y * k, w * k, z * k, b, c);
-  r(7, 7, 236, 496, paper, 32);
-  r(7, 7, 236, 155, ink, 30);
-  r(91, 14, 68, 17, "#08090b", 9);
-  q(
-    mechanic ? "Mechanic workspace" : "Good afternoon",
-    22,
-    49,
-    205,
-    19,
-    true,
-    white,
+const photoAssets: Record<string, string> = {
+  "Automotive hero": "service.jpg",
+  "For vehicle owners": "car.jpg",
+  "For mechanics": "team.jpg",
+  "For the road ahead": "car.jpg",
+  "Breakdown assistance": "garage.jpg",
+  "Vehicle servicing": "team.jpg",
+  "Vehicle diagnostics": "service.jpg",
+  "Your digital garage": "car.jpg",
+  "Safety photograph": "service.jpg",
+  "Mechanics photograph": "team.jpg",
+};
+
+function phone(
+  parent: Layer,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  image: NonNullable<Layer["image"]>,
+) {
+  // Center the iPhone 14 Pro Max body inside the reference slot.
+  const aspect = 77.6 / 160.7;
+  const bodyWidth = Math.min(width, height * aspect);
+  const bodyHeight = bodyWidth / aspect;
+  const frame = layer(
+    parent,
+    x + (width - bodyWidth) / 2,
+    y + (height - bodyHeight) / 2,
+    bodyWidth,
+    bodyHeight,
   );
-  q(
-    mechanic ? "Professional profile" : "Mazda Axela • 2016",
-    22,
-    82,
-    205,
-    11,
-    false,
-    "#ccd0d8",
-  );
-  r(22, 110, 206, 72, "#34445e", 15);
-  q(
-    mechanic ? "Available for work" : "Your vehicle",
-    34,
-    135,
-    185,
-    16,
-    true,
-    white,
-  );
-  for (let i = 0; i < 2; i++) {
-    r(22 + i * 106, 194, 100, 82, white, 15);
-    q(
-      i ? "8 min" : mechanic ? "Verified" : "AFT 2034",
-      31 + i * 106,
-      211,
-      84,
-      16,
-      true,
-    );
-    q(
-      i ? "Nearby help" : mechanic ? "Profile" : "Registration",
-      31 + i * 106,
-      240,
-      84,
-      10,
-    );
-  }
-  const map = r(
-    22,
-    287,
-    206,
-    103,
-    "linear-gradient(90deg,#fff 42%,#d9d8d4)",
-    16,
-  );
-  t(
-    map,
-    mechanic ? "Operating area" : "Find closest mechanics",
-    10 * k,
-    12 * k,
-    130 * k,
-    13 * k,
-    true,
-  );
-  layer(map, 10 * k, 64 * k, 115 * k, 26 * k, {
-    background: navy,
-    borderRadius: 13 * k + "px",
-  });
-  t(map, "View map", 20 * k, 70 * k, 95 * k, 10 * k, true, white);
-  layer(map, 163 * k, 35 * k, 22 * k, 22 * k, {
-    background: "#245bf5",
-    borderRadius: "50%",
-  });
-  q("Quick actions", 22, 403, 206, 14, true);
-  r(43, 453, 164, 35, "#121317", 18);
-  q("Home     Map     Profile", 55, 464, 145, 10, false, white);
+  frame.phone = true;
+  frame.image = image;
 }
-function extraPhone(a: Layer) {
-  const f = layer(a, 814, -415, 330, 610, {
-    background: ink,
-    borderRadius: "43px",
-    overflow: "hidden",
-  });
-  const s = layer(f, 9, 9, 312, 592, {
-    background: "#f3f4f7",
-    borderRadius: "35px",
-  });
-  layer(s, 108, 9, 96, 24, { background: ink, borderRadius: "14px" });
-  t(s, "9:41", 20, 15, 40, 12);
-  t(s, "100%", 253, 15, 40, 10);
-  logo(s, 20, 54, 37);
-  t(s, "MECHANIC", 218, 63, 80, 9, true, "#5c6373");
-  t(s, "Your next opportunity.", 20, 101, 280, 21, true);
-  t(s, "A great day to get things moving.", 20, 131, 280, 11, false, "#5c6373");
-  let d = layer(s, 16, 161, 280, 102, {
-    background: navy,
-    borderRadius: "16px",
-  });
-  t(d, "YOU’RE READY TO WORK", 16, 15, 240, 9, true, white);
-  t(d, "Available for bookings", 16, 36, 250, 17, true, white);
-  t(d, "Your profile is live and looking good.", 16, 68, 250, 11, false, white);
-  d = layer(s, 16, 275, 280, 62, { background: white, borderRadius: "12px" });
-  t(d, "100%", 16, 11, 100, 19, true, navy);
-  t(d, "Profile complete", 16, 36, 130, 10);
-  t(d, "3", 170, 11, 30, 19, true, navy);
-  t(d, "Services offered", 170, 36, 100, 10);
-  t(s, "Your services", 20, 358, 150, 16, true);
-  t(s, "Manage", 245, 362, 60, 10, false, navy);
-  d = layer(s, 16, 387, 280, 109, { background: white, borderRadius: "12px" });
-  t(d, "Vehicle diagnostics", 14, 13, 250, 12);
-  t(d, "Find the cause. Get it sorted.", 14, 32, 250, 10);
-  layer(d, 14, 53, 252, 1, { background: "#dee3eb" });
-  t(d, "Servicing & maintenance", 14, 65, 250, 12);
-  t(d, "Keep every journey running smoothly.", 14, 84, 250, 10);
-  d = layer(s, 16, 513, 280, 39, { background: navy, borderRadius: "20px" });
-  t(d, "View your profile", 85, 12, 120, 12, true, white);
-  layer(s, 106, 576, 100, 4, { background: ink, borderRadius: "2px" });
-}
+
+export const navigation = [
+  { label: "Services", href: "#services" },
+  { label: "Earn with Mechi", href: "#mechanics" },
+  { label: "Support", href: "#support" },
+  { label: "Safety", href: "#safety" },
+  { label: "About us", href: "#our-vision" },
+];
+
+const linkTargets: Record<string, string> = {
+  Breakdown: "/services/breakdown-assistance",
+  Servicing: "/services/vehicle-servicing",
+  Diagnostics: "/services/diagnostics",
+  "Join as a mechanic": "/register?role=mechanic",
+  "Professional profile": "/app/mechanic/profile",
+  Verification: "/safety",
+  "Trust and safety": "/safety",
+  "About us": "/about",
+  "Our vision": "#our-vision",
+  "Help centre": "/help",
+  FAQs: "#support",
+};
+
 export function figmaLayout(m: boolean) {
   const w = m ? 390 : 1440;
   const p = m ? 20 : 72;
@@ -258,17 +174,19 @@ export function figmaLayout(m: boolean) {
   }
   let a = sec("Header", 84);
   logo(a, p, 18, 46);
-  t(
+  a.style.overflow = "visible";
+  a.style.zIndex = 2;
+  const nav = t(
     a,
-    m
-      ? "Menu"
-      : "Services ⌄      Earn with Mechi ⌄      Support ⌄      Safety      About us",
+    "",
     m ? 155 : 300,
-    32,
+    m ? 20 : 32,
     m ? 70 : 850,
     m ? 14 : 15,
     true,
   );
+  if (m) nav.control = "menu";
+  else nav.links = [...navigation, { label: "Sign in", href: "/login" }];
   b(a, "Get the app", w - 150, 15, 130);
   a = sec("Hero", m ? 620 : 750, ink);
   photo(
@@ -282,7 +200,8 @@ export function figmaLayout(m: boolean) {
   );
   layer(a, 0, 0, w, m ? 620 : 750, {
     background:
-      "linear-gradient(90deg,rgba(18,19,23,.961),rgba(23,44,72,.69) 45%,rgba(36,91,245,.063))",
+      "linear-gradient(90deg,rgba(18,19,23,.96),rgba(23,44,72,.69) 45%,rgba(36,91,245,.06))",
+    pointerEvents: "none",
   });
   t(
     a,
@@ -295,17 +214,13 @@ export function figmaLayout(m: boolean) {
     white,
     true,
   ).heading = 1;
-  b(a, "Discover Mechi ↗", p, m ? 475 : 460, 210, "#9ea8c3");
-  t(
-    a,
-    "Assistance    Services    Mechanics    Our mission",
-    p,
-    m ? 570 : 690,
-    cw,
-    m ? 11 : 16,
-    true,
-    white,
-  );
+  b(a, "Discover Mechi ↗", p, m ? 475 : 460, 210);
+  t(a, "", p, m ? 570 : 690, cw, m ? 11 : 16, true, white).links = [
+    { label: "Assistance", href: "/services/breakdown-assistance" },
+    { label: "Services", href: "#services" },
+    { label: "Mechanics", href: "#mechanics" },
+    { label: "Our mission", href: "#our-vision" },
+  ];
   a = sec("Our vision", m ? 1280 : 650);
   t(a, "Our vision", p, 50, cw, 14, true);
   t(
@@ -392,15 +307,18 @@ export function figmaLayout(m: boolean) {
     photo(f, v[0], 0, 0, card, m ? 190 : 270);
     t(f, v[0], 24, m ? 205 : 285, card - 48, 28, true);
     t(f, v[1], 24, m ? 245 : 325, card - 48, 18);
-    t(
-      f,
-      "For vehicle owners   ↗\n\nFor mechanics   ↗",
-      24,
-      m ? 325 : 395,
-      card - 48,
-      16,
-      true,
-    );
+    t(f, "", 24, m ? 325 : 395, card - 48, 16, true).links = [
+      {
+        label: "For vehicle owners ↗",
+        href: [
+          "/services/breakdown-assistance",
+          "/services/vehicle-servicing",
+          "/services/diagnostics",
+          "/app/driver/vehicles",
+        ][i],
+      },
+      { label: "For mechanics ↗", href: "/mechanics" },
+    ];
   });
   function split(
     n: string,
@@ -432,8 +350,15 @@ export function figmaLayout(m: boolean) {
           overflow: "hidden",
         },
       );
-      phone(f, m ? 28 : 62, m ? 32 : 6, m ? 0.56 : 0.8, false);
-      phone(f, m ? 166 : 300, m ? 52 : 45, m ? 0.56 : 0.8, true);
+      const scale = m ? 0.56 : 0.8;
+      phone(f, m ? 28 : 62, m ? 32 : 6, 250 * scale, 510 * scale, {
+        src: "/images/iphone14-pro-max-driver.png",
+        alt: "Mechi Driver dashboard on iPhone 14 Pro Max",
+      });
+      phone(f, m ? 166 : 300, m ? 52 : 45, 250 * scale, 510 * scale, {
+        src: "/images/iphone14-pro-max-mechanic.png",
+        alt: "Mechi Mechanic dashboard on iPhone 14 Pro Max",
+      });
     } else if (n === "Safety" || m)
       photo(a, n + " photograph", px, m ? 420 : 80, tw, m ? 340 : 460);
   }
@@ -475,16 +400,12 @@ export function figmaLayout(m: boolean) {
     true,
   ).heading = 2;
   t(a, "Support for vehicle owners and mechanics.", p, 140, m ? cw : 620, 18);
-  t(
-    a,
-    "Is Mechi available now?   ⌄\n\nHow are mechanics verified?   ⌄",
-    p,
-    195,
-    m ? cw : 620,
-    18,
-    true,
-  );
-  if (!m) extraPhone(a);
+  t(a, "", p, 195, m ? cw : 620, 18, true).control = "faq";
+  if (!m)
+    phone(a, 814, -415, 330, 610, {
+      src: "/images/iphone14-pro-max-mechanic-profile.png",
+      alt: "Mechi Mechanic professional profile on iPhone 14 Pro Max",
+    });
   a = sec("Footer", m ? 650 : 360, "linear-gradient(90deg,#121317,#172c48)");
   logo(a, p, 40, 48);
   const fw = m ? cw / 2 : cw / 5;
@@ -498,7 +419,9 @@ export function figmaLayout(m: boolean) {
     const x = p + (m ? i % 2 : i) * fw,
       y = 110 + (m ? Math.floor(i / 2) * 145 : 0);
     t(a, v[0], x, y, fw - 10, 16, true, white);
-    t(a, v[1], x, y + 35, fw - 10, 14, false, "#b8bac2");
+    t(a, "", x, y + 35, fw - 10, 14, false, "#b8bac2").links = v[1]
+      .split("\n")
+      .map((label) => ({ label, href: linkTargets[label] }));
   });
   t(
     a,

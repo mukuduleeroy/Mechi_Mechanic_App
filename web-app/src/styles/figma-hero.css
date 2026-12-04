@@ -1,0 +1,228 @@
+.figma-hero {
+  background: #eceffd;
+  color: #555b65;
+  font-family: Inter, Arial, sans-serif;
+  overflow: clip;
+}
+
+.figma-hero-canvas {
+  container-type: inline-size;
+  isolation: isolate;
+  position: relative;
+  max-width: 1440px;
+  aspect-ratio: 1440 / 820;
+  margin-inline: auto;
+}
+
+.figma-hero-header {
+  position: relative;
+  z-index: 4;
+}
+
+.figma-hero-logo,
+.figma-hero-nav,
+.figma-hero-download,
+.figma-hero-wordmark,
+.figma-hero-shadow,
+.figma-hero-photo,
+.figma-hero-question,
+.figma-hero-support {
+  position: absolute;
+}
+
+/* At the 1440px reference width, one design pixel equals 1/14.4 cqw. */
+.figma-hero-logo {
+  left: calc(68cqw / 14.4);
+  top: calc(37cqw / 14.4);
+  width: calc(105cqw / 14.4);
+  height: calc(97cqw / 14.4);
+}
+.figma-hero-logo img,
+.figma-hero-photo img {
+  object-fit: cover;
+}
+.figma-hero-nav {
+  left: calc(520cqw / 14.4);
+  top: calc(40cqw / 14.4);
+  width: calc(680cqw / 14.4);
+  display: flex;
+  gap: calc(20cqw / 14.4);
+  font-size: calc(16cqw / 14.4);
+  font-weight: 700;
+  line-height: normal;
+}
+.figma-hero-nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.figma-hero-download {
+  left: calc(1144cqw / 14.4);
+  top: calc(29cqw / 14.4);
+  display: flex;
+  align-items: center;
+  width: calc(250cqw / 14.4);
+  height: calc(60cqw / 14.4);
+  padding-inline-start: calc(40cqw / 14.4);
+  border-radius: 100px;
+  background: #f47b35;
+  color: #1c1d22;
+  font-size: calc(18cqw / 14.4);
+  font-weight: 700;
+  line-height: normal;
+}
+.figma-hero-download:hover {
+  filter: brightness(0.95);
+}
+.figma-hero-menu {
+  display: none;
+}
+
+.figma-hero-wordmark {
+  left: calc(48cqw / 14.4);
+  top: calc(128cqw / 14.4);
+  width: calc(1346cqw / 14.4);
+  height: calc(463cqw / 14.4);
+  font-size: calc(350cqw / 14.4);
+}
+.motion-home .figma-hero-wordmark h1,
+.figma-hero-wordmark span {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  font:
+    700 1em/normal Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: normal;
+}
+.figma-hero-wordmark span {
+  color: transparent;
+  text-shadow:
+    calc(2cqw / 14.4) calc(3cqw / 14.4) #384a69,
+    calc(4cqw / 14.4) calc(6cqw / 14.4) #384a69,
+    calc(6cqw / 14.4) calc(9cqw / 14.4) #384a69,
+    calc(8cqw / 14.4) calc(12cqw / 14.4) #384a69,
+    calc(10cqw / 14.4) calc(15cqw / 14.4) #384a69,
+    calc(12cqw / 14.4) calc(18cqw / 14.4) #384a69,
+    calc(14cqw / 14.4) calc(21cqw / 14.4) #384a69,
+    calc(20cqw / 14.4) calc(32cqw / 14.4) calc(24cqw / 14.4) #384a694d;
+}
+.figma-hero-wordmark h1 {
+  color: transparent;
+  background: linear-gradient(to bottom, #d6d6d6, #9ea8c3 16.828%, #f47b35);
+  background-clip: text;
+}
+.figma-hero-shadow {
+  left: calc(613cqw / 14.4);
+  top: calc(625cqw / 14.4);
+  width: calc(870cqw / 14.4);
+  height: calc(60cqw / 14.4);
+}
+.figma-hero-photo {
+  left: calc(679cqw / 14.4);
+  top: calc(134cqw / 14.4);
+  width: calc(761cqw / 14.4);
+  height: calc(507cqw / 14.4);
+}
+.motion-home .figma-hero-question,
+.motion-home .figma-hero-support {
+  left: calc(68cqw / 14.4);
+  width: calc(450cqw / 14.4);
+  font-weight: 700;
+  line-height: normal;
+}
+.motion-home .figma-hero-question {
+  top: calc(560cqw / 14.4);
+  font-size: calc(48cqw / 14.4);
+}
+.motion-home .figma-hero-support {
+  top: calc(620cqw / 14.4);
+  font-size: calc(29cqw / 14.4);
+}
+
+@media (max-width: 699px) {
+  .figma-hero-canvas {
+    aspect-ratio: auto;
+    height: calc(224px + 91vw);
+  }
+  .figma-hero-logo {
+    left: 5cqw;
+    top: 16px;
+    width: 62px;
+    height: 57px;
+  }
+  .figma-hero-nav {
+    display: none;
+  }
+  .figma-hero-menu {
+    display: block;
+    position: absolute;
+    top: 22px;
+    right: calc(5cqw + 154px);
+    font-size: 0.9rem;
+    font-weight: 700;
+  }
+  .figma-hero-menu summary {
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .figma-hero-menu nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    display: grid;
+    width: min(172px, 48vw);
+    padding: 8px;
+    background: white;
+    border-radius: 14px;
+    box-shadow: 0 10px 24px #172c4826;
+  }
+  .figma-hero-menu nav a {
+    padding: 12px;
+  }
+  .figma-hero-download {
+    left: auto;
+    right: 5cqw;
+    top: 22px;
+    width: 142px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .figma-hero-wordmark {
+    left: 4cqw;
+    top: 112px;
+    width: 94cqw;
+    height: 47cqw;
+    font-size: 30cqw;
+  }
+  .figma-hero-photo {
+    left: auto;
+    right: 0;
+    top: calc(122px + 29cqw);
+    width: 93cqw;
+    height: 62cqw;
+  }
+  .figma-hero-shadow {
+    left: 12cqw;
+    top: calc(122px + 87cqw);
+    width: 96cqw;
+    height: auto;
+  }
+  .motion-home .figma-hero-question,
+  .motion-home .figma-hero-support {
+    left: 5cqw;
+    width: 90cqw;
+  }
+  .motion-home .figma-hero-question {
+    top: auto;
+    bottom: 61px;
+    font-size: clamp(1.85rem, 7.5cqw, 2.7rem);
+  }
+  .motion-home .figma-hero-support {
+    top: auto;
+    bottom: 30px;
+    font-size: clamp(1rem, 4.7cqw, 1.4rem);
+  }
+}

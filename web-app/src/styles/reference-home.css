@@ -7,6 +7,7 @@
 
 .figma-page {
   min-height: 100svh;
+  overflow-x: clip;
   background: #eee;
   color: #1c1d22;
   font-family: Inter, Arial, sans-serif;
@@ -37,4 +38,146 @@
 .figma-logo img {
   object-fit: contain;
   border-radius: 4px;
+}
+
+.figma-photo,
+.figma-phone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.figma-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--pale);
+}
+
+.figma-screen img {
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--motion);
+}
+
+.figma-screen[data-state="ready"] img {
+  opacity: 1;
+}
+
+.figma-media-error {
+  display: grid;
+  height: 100%;
+  padding: var(--gap);
+  place-content: center;
+  color: var(--muted);
+  text-align: center;
+  font-size: 14px;
+}
+
+.figma-phone {
+  container-type: inline-size;
+  border-radius: 16% / 8%;
+  background: var(--ink);
+  box-shadow: 0 12px 22px #14141c44;
+}
+
+.figma-phone .figma-screen {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 95%;
+  aspect-ratio: 1290 / 2796;
+  border-radius: 14% / 6.5%;
+  background: var(--ink);
+}
+
+.figma-phone img {
+  object-fit: contain;
+}
+
+.figma-island {
+  position: absolute;
+  top: 2.7%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 29cqw;
+  height: 7.5cqw;
+  background: #08090b;
+  border-radius: var(--pill);
+  pointer-events: none;
+}
+
+[data-section="Our vision"] .figma-photo::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(transparent 35%, #14141ce6);
+}
+
+.figma-links {
+  display: flex;
+  gap: 18px;
+}
+[data-section="Services"] .figma-links,
+[data-section="Footer"] .figma-links {
+  flex-direction: column;
+  gap: 6px;
+}
+[data-section="Hero"] .figma-links {
+  gap: 14px;
+}
+
+.figma-links a:hover,
+.figma-menu nav a:hover {
+  text-decoration: underline;
+}
+
+.figma-action {
+  transition: filter var(--motion);
+}
+.figma-action:hover {
+  filter: brightness(0.9);
+}
+
+.figma-menu summary,
+.figma-faq summary {
+  cursor: pointer;
+}
+
+.figma-menu summary {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+.figma-menu nav {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: grid;
+  min-width: 150px;
+  padding: var(--gap);
+  background: white;
+  border-radius: var(--control-radius);
+  box-shadow: var(--lift);
+}
+
+.figma-menu nav a {
+  padding: 8px;
+}
+.figma-faq details + details {
+  margin-top: 16px;
+}
+.figma-faq p {
+  margin: 5px 0 0 17px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figma-screen img,
+  .figma-action {
+    transition: none;
+  }
 }

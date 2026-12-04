@@ -63,11 +63,19 @@ The opt-in emulator test creates a synthetic verified email account, enrolls it 
 | `--motion` | 300 ms ease-out cubic, with reduced-motion support |
 | Page widths, responsive gutters, and menu shadow | Browser adaptations in the shared stylesheet |
 
-The homepage follows [mechi-figma-reference.html](../mechi-figma-reference.html), including the 1440 px desktop and 390 px mobile canvases, Irish Grover headlines, illustrative devices and image placeholders. The header and footer use the original Mechi pitch logo. The browser tab uses the official Mechi symbol. The homepage calls to action link to the existing web routes and showcase. Other public routes use the original photographs. [Unsplash License](https://unsplash.com/license)
+The homepage follows the [Mechi Motion Edition reference](../docs/design/mechi-motion-website.html). See the [motion implementation and verification notes](../docs/design/MECHI_WEB_MOTION_IMPLEMENTATION.md) for the homepage components, motion behavior and screenshot sources. The earlier Figma-layout work remains in the checkout.
 
 - `garage.jpg` · [Source](https://images.unsplash.com/photo-1486262715619-67b85e0b08d3)
 - `service.jpg` · [Source](https://images.unsplash.com/photo-1487754180451-c456f719a1fc)
 - `car.jpg` · [Source](https://images.unsplash.com/photo-1492144534655-ae79c964c9d7)
 - `team.jpg` · [Source](https://images.unsplash.com/photo-1530046339160-ce3e530c7d2f)
+
+To regenerate the phone screens from the Flutter widgets, run this from the repository root.
+
+```sh
+flutter test test/support/capture_web_previews.dart
+```
+
+The frame uses the iPhone 14 Pro Max body and display proportions. [Apple iPhone 14 Pro Max specifications](https://support.apple.com/en-us/111846)
 
 Screenshots: [Desktop](../docs/screenshots/web-app/homepage-desktop.jpg) · [Mobile](../docs/screenshots/web-app/homepage-mobile.jpg)

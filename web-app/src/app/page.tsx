@@ -1,6 +1,5 @@
-import { ReferenceHome } from "@/components/reference-home";
-import "@/styles/reference-home.css";
+import { MotionHome } from "@/components/home/motion-home";
 
 export default function Home() {
-  return <ReferenceHome />;
+  return <MotionHome />;
 }

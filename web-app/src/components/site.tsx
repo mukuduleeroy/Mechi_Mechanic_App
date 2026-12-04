@@ -42,10 +42,10 @@ export function Brand({
   return (
     <Link href={href} aria-label="Mechi home" className={className}>
       <Image
-        src="/images/logo.png"
+        src="/images/mechi-symbol.png"
         alt="Mechi"
         width={64}
-        height={61}
+        height={64}
         priority
       />
     </Link>
