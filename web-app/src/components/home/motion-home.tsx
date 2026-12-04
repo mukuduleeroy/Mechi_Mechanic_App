@@ -34,8 +34,9 @@ function MechanicRecruitment() {
         </div>
         <div className="motion-recruit-preview">
           <Image
-            src="/images/motion/mechanic-profile.webp"
+            src="/images/motion/mechanic-profile.webp?v=2"
             alt="Mechi mechanic professional profile"
+            unoptimized
             fill
             sizes="(max-width: 800px) 160px, 230px"
           />

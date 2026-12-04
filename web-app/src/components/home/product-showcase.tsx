@@ -44,8 +44,9 @@ export function DeviceMockup({ screen }: { screen: Screen }) {
   return (
     <div className="motion-phone">
       <Image
-        src={`/images/motion/${screen.src}.webp`}
+        src={`/images/motion/${screen.src}.webp?v=2`}
         alt={`Mechi ${screen.label}`}
+        unoptimized
         fill
         sizes="(max-width: 600px) 190px, 280px"
       />
